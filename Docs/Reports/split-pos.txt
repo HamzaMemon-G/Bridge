@@ -1,0 +1,13 @@
+Independent Bridge2Mix2ch_UID restored 512 frames 1, callbacks 5088, invalid 0, peak 0.007 ms, longest interval 5.384 ms, gaps >8ms 0, timestamp discontinuities 0, silent after start 0, reserve added 0
+Independent Bridge2Voice2ch_UID restored 512 frames 1, callbacks 5081, invalid 0, peak 0.006 ms, longest interval 5.392 ms, gaps >8ms 0, timestamp discontinuities 0, silent after start 0, reserve added 0
+Probe wall 27.052 s, CPU 5.39% of a core, physical footprint 7.72 MiB (no GUI, peer separate)
+HAL status 0, restored 512 frames 1, blocks 5076, wrong size 0, peak 0.166 ms, over budget 0, longest interval 5.384 ms, gaps >8ms 0, timestamp discontinuities 0, unavailable 0, RX 20312 TX 20304 underruns 0 added 0
+Entry phase min -0.022 ms max 0.047 ms vs first callback, completions >1 period behind first callback cadence 0
+VBAN receive starvation 0 missing packets 0 late 0
+RX edge shortfall 0 frames, recovery silence 0 frames, longest packet interval 11.282 ms
+TX peak queued 256 frames
+VBAN policy status 1
+Worker notification peak 0.194 ms
+Independent Mic clock 512 frames, +200 ppm, 1800 us offset, 20312 packets, longest burst interval 10.719 ms
+Peer scheduling test deadline
+Native peer received 20304 packets, longest interval 5.920 ms

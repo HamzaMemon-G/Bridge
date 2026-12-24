@@ -1,0 +1,39 @@
+Release preparation, first run
+Standard flat: median 9.75 us, p99 16.00 us, max 81.79 us, CPU there 82.04 us, peak CPU 82.04 us, over budget 0
+Standard EQ: median 16.71 us, p99 28.92 us, max 134.54 us, CPU there 44.33 us, peak CPU 44.33 us, over budget 0
+Standard clock: median 18.29 us, p99 31.58 us, max 108.42 us, CPU there 91.12 us, peak CPU 91.12 us, over budget 0
+Standard shared FX + multiband: median 14.67 us, p99 27.71 us, max 114.58 us, CPU there 87.33 us, peak CPU 87.33 us, over budget 0
+Standard mapped sends + ducking: median 12.67 us, p99 22.58 us, max 102.67 us, CPU there 38.75 us, peak CPU 71.50 us, over budget 0
+Standard true peak: median 17.67 us, p99 29.33 us, max 107.75 us, CPU there 91.08 us, peak CPU 91.08 us, over budget 0
+Banana flat: median 19.00 us, p99 31.88 us, max 123.04 us, CPU there 103.17 us, peak CPU 103.17 us, over budget 0
+Banana EQ: median 32.67 us, p99 50.46 us, max 144.88 us, CPU there 118.83 us, peak CPU 118.83 us, over budget 0
+Banana clock: median 32.29 us, p99 51.83 us, max 144.21 us, CPU there 105.88 us, peak CPU 120.88 us, over budget 0
+Banana shared FX + multiband: median 29.88 us, p99 70.29 us, max 26308.71 us, CPU there 55.29 us, peak CPU 106.71 us, over budget 6
+Banana mapped sends + ducking: median 26.79 us, p99 46.25 us, max 96.21 us, CPU there 44.50 us, peak CPU 65.50 us, over budget 0
+Banana true peak: median 39.62 us, p99 61.38 us, max 150.42 us, CPU there 96.46 us, peak CPU 121.00 us, over budget 0
+Potato flat: median 31.21 us, p99 53.17 us, max 149.54 us, CPU there 94.62 us, peak CPU 114.92 us, over budget 0
+Potato EQ: median 53.25 us, p99 78.29 us, max 164.25 us, CPU there 147.88 us, peak CPU 147.88 us, over budget 0
+Potato clock: median 53.46 us, p99 67.29 us, max 160.92 us, CPU there 129.46 us, peak CPU 137.04 us, over budget 0
+Potato shared FX + multiband: median 47.42 us, p99 52.33 us, max 75.92 us, CPU there 60.08 us, peak CPU 65.21 us, over budget 0
+Potato mapped sends + ducking: median 43.88 us, p99 53.21 us, max 155.50 us, CPU there 112.17 us, peak CPU 133.75 us, over budget 0
+Potato true peak: median 64.08 us, p99 77.33 us, max 170.71 us, CPU there 152.83 us, peak CPU 152.83 us, over budget 0
+
+Same executable, repeat run
+Standard flat: median 9.75 us, p99 10.42 us, max 49.96 us, CPU there 22.50 us, peak CPU 41.58 us, over budget 0
+Standard EQ: median 16.46 us, p99 21.50 us, max 99.54 us, CPU there 37.00 us, peak CPU 50.42 us, over budget 0
+Standard clock: median 18.29 us, p99 21.79 us, max 68.29 us, CPU there 38.04 us, peak CPU 39.38 us, over budget 0
+Standard shared FX + multiband: median 14.62 us, p99 18.38 us, max 83.08 us, CPU there 66.00 us, peak CPU 66.00 us, over budget 0
+Standard mapped sends + ducking: median 12.67 us, p99 13.58 us, max 46.92 us, CPU there 19.08 us, peak CPU 34.08 us, over budget 0
+Standard true peak: median 17.67 us, p99 20.62 us, max 128.62 us, CPU there 109.08 us, peak CPU 109.08 us, over budget 0
+Banana flat: median 18.96 us, p99 23.25 us, max 105.83 us, CPU there 83.42 us, peak CPU 85.33 us, over budget 0
+Banana EQ: median 32.62 us, p99 40.67 us, max 145.42 us, CPU there 121.38 us, peak CPU 121.38 us, over budget 0
+Banana clock: median 32.29 us, p99 44.21 us, max 139.08 us, CPU there 117.38 us, peak CPU 117.38 us, over budget 0
+Banana shared FX + multiband: median 28.96 us, p99 37.42 us, max 150.75 us, CPU there 130.83 us, peak CPU 130.83 us, over budget 0
+Banana mapped sends + ducking: median 27.04 us, p99 29.83 us, max 60.96 us, CPU there 34.71 us, peak CPU 43.12 us, over budget 0
+Banana true peak: median 39.50 us, p99 47.62 us, max 142.33 us, CPU there 130.62 us, peak CPU 130.62 us, over budget 0
+Potato flat: median 31.08 us, p99 40.33 us, max 103.08 us, CPU there 86.12 us, peak CPU 86.12 us, over budget 0
+Potato EQ: median 52.96 us, p99 64.17 us, max 137.29 us, CPU there 85.25 us, peak CPU 111.88 us, over budget 0
+Potato clock: median 53.42 us, p99 64.33 us, max 162.92 us, CPU there 141.21 us, peak CPU 141.21 us, over budget 0
+Potato shared FX + multiband: median 47.38 us, p99 56.00 us, max 188.33 us, CPU there 121.46 us, peak CPU 121.46 us, over budget 0
+Potato mapped sends + ducking: median 43.88 us, p99 52.88 us, max 225.67 us, CPU there 127.42 us, peak CPU 127.42 us, over budget 0
+Potato true peak: median 63.92 us, p99 82.83 us, max 182.25 us, CPU there 148.75 us, peak CPU 164.38 us, over budget 0

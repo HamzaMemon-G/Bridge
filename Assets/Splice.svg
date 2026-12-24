@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 100 100">
+  <title>Bridge — Splice</title>
+  <rect id="Signal-orange" width="100" height="100" fill="#FF6845"/>
+  <g id="Splice" transform="translate(15 15) scale(0.7)">
+    <path id="Left" fill="#161917" d="M6 31Q6 23 14 23H62L47 42H31Q25 42 25 48V52Q25 58 31 58H36L21 77H14Q6 77 6 69Z"/>
+    <path id="Right" fill="#161917" d="M94 69Q94 77 86 77H38L53 58H69Q75 58 75 52V48Q75 42 69 42H64L79 23H86Q94 23 94 31Z"/>
+  </g>
+</svg>

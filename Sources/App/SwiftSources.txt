@@ -1,0 +1,12 @@
+Sources/App/Bridge.swift
+Sources/App/Studio.swift
+Sources/App/Controls.swift
+Sources/App/Modes.swift
+Sources/App/Expansion.swift
+Sources/App/Streams.swift
+Sources/App/Metrics.swift
+Sources/App/Patch.swift
+Sources/App/Routing.swift
+Sources/App/Script.swift
+Sources/App/Pro.swift
+Sources/App/Editors.swift

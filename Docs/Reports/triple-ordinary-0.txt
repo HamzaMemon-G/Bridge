@@ -1,0 +1,26 @@
+Independent Bridge2Mix2ch_UID restored 512 frames 1, callbacks 8821, invalid 0, peak 0.006 ms, longest interval 5.376 ms, gaps >8ms 0, timestamp discontinuities 0, silent after start 0, reserve added 0
+Independent Bridge2Voice2ch_UID restored 512 frames 1, callbacks 8808, invalid 0, peak 0.004 ms, longest interval 5.366 ms, gaps >8ms 0, timestamp discontinuities 0, silent after start 0, reserve added 0
+HAL status 0, restored 512 frames 1, blocks 8796, wrong size 0, peak 0.112 ms, over budget 0, longest interval 5.371 ms, gaps >8ms 0, timestamp discontinuities 0, unavailable 0, RX 35184 TX 35184 underruns 3 added 0
+Entry phase min -0.025 ms max 0.023 ms vs first callback, completions >1 period behind first callback cadence 0
+VBAN receive starvation 3 missing packets 0 late 0
+TX peak queued 1792 frames
+VBAN policy status 0
+Worker notification peak 34.860 ms
+RX starvation trace (at entry, 4 packets per completed block)
+block 746 unsent 0 peer queue 0 in peer 0 local RX pending 0 worker peak 1.705 ms
+block 747 unsent 0 peer queue 0 in peer 0 local RX pending 0 worker peak 1.705 ms
+block 748 unsent 4 peer queue 0 in peer 0 local RX pending 0 worker peak 1.705 ms
+block 749 unsent 8 peer queue 0 in peer 0 local RX pending 0 worker peak 1.705 ms
+RX starvation trace (at entry, 4 packets per completed block)
+block 5106 unsent 0 peer queue 0 in peer 0 local RX pending 0 worker peak 28.728 ms
+block 5107 unsent 0 peer queue 0 in peer 0 local RX pending 0 worker peak 28.728 ms
+block 5108 unsent 4 peer queue 0 in peer 0 local RX pending 0 worker peak 28.728 ms
+block 5109 unsent 8 peer queue 0 in peer 0 local RX pending 0 worker peak 28.728 ms
+RX starvation trace (at entry, 4 packets per completed block)
+block 6120 unsent 0 peer queue 0 in peer 0 local RX pending 0 worker peak 28.728 ms
+block 6121 unsent 0 peer queue 0 in peer 0 local RX pending 0 worker peak 28.728 ms
+block 6122 unsent 4 peer queue 0 in peer 0 local RX pending 0 worker peak 28.728 ms
+block 6123 unsent 8 peer queue 0 in peer 0 local RX pending 0 worker peak 28.728 ms
+Peer scheduling ordinary
+Native peer returned 35184 packets, longest interval 40.350 ms
+Background tasks completed (includes jobs finishing after probe): 5 four-job Swift release compiles, 102 one-minute stereo AAC encodes

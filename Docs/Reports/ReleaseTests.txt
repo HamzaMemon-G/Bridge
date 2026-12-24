@@ -1,0 +1,54 @@
+test result: ok. 17 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+PASS • virtual driver continuity, gaps, wrap, mute and restart isolation
+PASS • AU live latency, block-boundary publication, delay crossfade, stage isolation and rejected updates
+PASS • cross-block compensation and delayed dry bypass
+PASS • local AUv2 fixture, latency, dry fallback for invalid samples and repeated slow renders
+PASS • borrowed AVAudioUnit, silent warm-up, rendering, generic editor
+PASS • local AUv3 gain fixture and borrowed render
+PASS • duplex input, Main, synchronized output order and isolated devices
+PASS • Main callback budget, peak and overrun count
+PASS • timestamp gaps, resets, variable block lengths and unavailable timestamps
+PASS • independent hardware sides, downmix and partial overlap
+PASS • interleaved 8-channel and planar 4-channel hardware patch
+PASS • 8-channel live composite and original B3 output
+PASS • one eight-channel Float32 packet stream feeds four stereo strips
+PASS • eight-channel PCM16 mapping, sequence, owner mute and frozen patch
+PASS • same-peer protection covers all four source buses and preserves B2
+PASS • 24 kHz split RX, 48 kHz mixer, 96 + 16 kHz TX, packet counts, phase and channel order
+PASS • invalid stream assignments and mismatched split timing rejected
+Standard flat: median 9.75 us, p99 12.12 us, max 78.38 us, CPU there 78.67 us, peak CPU 78.67 us, over budget 0
+Standard EQ: median 16.75 us, p99 21.58 us, max 75.88 us, CPU there 36.88 us, peak CPU 62.38 us, over budget 0
+Standard clock: median 18.79 us, p99 24.83 us, max 224.92 us, CPU there 85.38 us, peak CPU 85.38 us, over budget 0
+Standard shared FX + multiband: median 15.08 us, p99 21.79 us, max 146.21 us, CPU there 25.00 us, peak CPU 88.29 us, over budget 0
+Standard mapped sends + ducking: median 13.25 us, p99 31.29 us, max 285.71 us, CPU there 19.38 us, peak CPU 44.00 us, over budget 0
+Standard true peak: median 18.04 us, p99 32.00 us, max 104.08 us, CPU there 49.54 us, peak CPU 67.00 us, over budget 0
+Banana flat: median 19.38 us, p99 27.25 us, max 112.92 us, CPU there 82.54 us, peak CPU 91.08 us, over budget 0
+Banana EQ: median 33.58 us, p99 46.92 us, max 142.96 us, CPU there 119.42 us, peak CPU 128.04 us, over budget 0
+Banana clock: median 32.92 us, p99 47.12 us, max 149.33 us, CPU there 129.96 us, peak CPU 129.96 us, over budget 0
+Banana shared FX + multiband: median 29.58 us, p99 42.21 us, max 160.38 us, CPU there 122.38 us, peak CPU 122.38 us, over budget 0
+Banana mapped sends + ducking: median 26.79 us, p99 37.21 us, max 135.96 us, CPU there 119.00 us, peak CPU 119.00 us, over budget 0
+Banana true peak: median 40.25 us, p99 55.00 us, max 144.79 us, CPU there 132.21 us, peak CPU 132.21 us, over budget 0
+Potato flat: median 31.83 us, p99 48.62 us, max 152.29 us, CPU there 64.21 us, peak CPU 104.08 us, over budget 0
+Potato EQ: median 54.88 us, p99 80.17 us, max 327.75 us, CPU there 105.88 us, peak CPU 165.96 us, over budget 0
+Potato clock: median 54.50 us, p99 75.58 us, max 162.25 us, CPU there 145.04 us, peak CPU 145.04 us, over budget 0
+Potato shared FX + multiband: median 47.12 us, p99 66.25 us, max 162.04 us, CPU there 148.08 us, peak CPU 148.08 us, over budget 0
+Potato mapped sends + ducking: median 44.75 us, p99 61.12 us, max 152.79 us, CPU there 142.71 us, peak CPU 142.71 us, over budget 0
+Potato true peak: median 65.88 us, p99 91.96 us, max 181.88 us, CPU there 114.79 us, peak CPU 154.25 us, over budget 0
+PASS • stereo upmix, preserved B route and protected return
+PASS • shared FX, VBAN protection, voice automation, EQ frequency, Q, shape, independent right bank, relink and bounds
+PASS • full preset export, import, matching and render setup
+PASS • AU discovery, strip insert warmup and recall, scripted bypass and speaker
+PASS • Apple Audio Unit live alignment and saved settings across all layouts
+PASS • per-stream rates, filter latency, anonymized report export and active stream selection
+PASS • legacy wire settings, packet sizing, channel patch, UI and macro lockouts
+PASS • 14-bit fader and pan, exact round trips, no toggle spill
+PASS • Standard script, rollback, sidechain, send map and return protection
+PASS • Banana script, rollback, sidechain, send map and return protection
+PASS • Potato script, rollback, sidechain, send map and return protection
+PASS • 96 keyboard and 96 MIDI dispatches, compressor persistence and validation
+PASS • shortcut migration, four banks, macro order, MIDI release, route protection, device identity
+PASS • VBAN macro press and release, network disable and patch conflicts
+PASS • transport commands and playlist wrapping
+PASS • 2/4/6/8-channel composite WAV round trips with source order, silence and duplicate lanes
+PASS • three layouts and 16 aligned WAV files, dry input retained while muted
+PASS • scene serialization, MIDI mapping, send level, delay, WAV capture and Aux playback

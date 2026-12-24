@@ -1,0 +1,26 @@
+Potato EQ, 256 frames at 48 kHz
+Injected delay control
+Replay 0 startup blocks, 1 underruns, 2 silent blocks after startup, 0 extra frames at end
+Replay 1 startup blocks, 1 underruns, 1 silent blocks after startup, 256 extra frames at end
+Replay 2 startup blocks, 0 underruns, 0 silent blocks after startup, 0 extra frames at end
+Replay 1 startup blocks, 1 underruns, 4 silent blocks after startup, 256 extra frames at end
+Replay 5 startup blocks, 0 underruns, 0 silent blocks after startup, 0 extra frames at end
+PASS - five-block stall and measured reserve replay
+Replay 1 startup blocks, 1 underruns, 7 silent blocks after startup, 256 extra frames at end
+Replay 8 startup blocks, 0 underruns, 0 silent blocks after startup, 0 extra frames at end
+PASS - eight-block stall and measured reserve replay
+Hint off, 1125 blocks, worst wake 5649.4 us, worst work 4205.0 us, work overruns 0, late completions 3, beyond one extra block 0
+Already late at entry 1, render CPU above period 0, wall-only overrun 0, combined 2
+Replay 0 startup blocks, 1 underruns, 1 silent blocks after startup, 0 extra frames at end
+Replay 1 startup blocks, 0 underruns, 0 silent blocks after startup, 0 extra frames at end
+Replay 2 startup blocks, 0 underruns, 0 silent blocks after startup, 0 extra frames at end
+Hint on, 1125 blocks, worst wake 6146.2 us, worst work 4139.8 us, work overruns 0, late completions 7, beyond one extra block 0
+Already late at entry 5, render CPU above period 0, wall-only overrun 0, combined 2
+Replay 0 startup blocks, 1 underruns, 1 silent blocks after startup, 0 extra frames at end
+Replay 1 startup blocks, 0 underruns, 0 silent blocks after startup, 0 extra frames at end
+Replay 2 startup blocks, 0 underruns, 0 silent blocks after startup, 0 extra frames at end
+Hint on + time constraint, 1125 blocks, worst wake 43.4 us, worst work 346.1 us, work overruns 0, late completions 0, beyond one extra block 0
+Already late at entry 0, render CPU above period 0, wall-only overrun 0, combined 0
+Replay 0 startup blocks, 0 underruns, 0 silent blocks after startup, 0 extra frames at end
+Replay 1 startup blocks, 0 underruns, 0 silent blocks after startup, 0 extra frames at end
+Replay 2 startup blocks, 0 underruns, 0 silent blocks after startup, 0 extra frames at end

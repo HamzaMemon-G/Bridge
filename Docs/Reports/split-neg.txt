@@ -1,0 +1,28 @@
+Independent Bridge2Mix2ch_UID restored 512 frames 1, callbacks 5070, invalid 0, peak 0.011 ms, longest interval 5.408 ms, gaps >8ms 0, timestamp discontinuities 0, silent after start 0, reserve added 0
+Independent Bridge2Voice2ch_UID restored 512 frames 1, callbacks 5061, invalid 0, peak 0.016 ms, longest interval 5.387 ms, gaps >8ms 0, timestamp discontinuities 0, silent after start 0, reserve added 0
+Probe wall 26.937 s, CPU 5.33% of a core, physical footprint 7.75 MiB (no GUI, peer separate)
+HAL status 0, restored 512 frames 1, blocks 5053, wrong size 0, peak 0.181 ms, over budget 0, longest interval 5.428 ms, gaps >8ms 0, timestamp discontinuities 0, unavailable 0, RX 20216 TX 20212 underruns 3 added 0
+Entry phase min -0.034 ms max 0.077 ms vs first callback, completions >1 period behind first callback cadence 0
+VBAN receive starvation 3 missing packets 0 late 0
+RX edge shortfall 245 frames, recovery silence 0 frames, longest packet interval 11.024 ms
+TX peak queued 256 frames
+VBAN policy status 1
+Worker notification peak 0.174 ms
+RX starvation trace (at entry, 4 packets per completed block)
+block 2666 TX 10664 peer received 10664, independent Mic sent 10664 RX 10664
+block 2667 TX 10668 peer received 10668, independent Mic sent 10672 RX 10672
+block 2668 TX 10672 peer received 10672, independent Mic sent 10672 RX 10672
+block 2669 TX 10676 peer received 10676, independent Mic sent 10680 RX 10674
+RX starvation trace (at entry, 4 packets per completed block)
+block 2670 TX 10680 peer received 10680, independent Mic sent 10680 RX 10680
+block 2671 TX 10684 peer received 10684, independent Mic sent 10688 RX 10688
+block 2672 TX 10688 peer received 10688, independent Mic sent 10688 RX 10688
+block 2673 TX 10692 peer received 10692, independent Mic sent 10696 RX 10689
+RX starvation trace (at entry, 4 packets per completed block)
+block 2676 TX 10704 peer received 10704, independent Mic sent 10704 RX 10704
+block 2677 TX 10708 peer received 10708, independent Mic sent 10712 RX 10712
+block 2678 TX 10712 peer received 10712, independent Mic sent 10712 RX 10712
+block 2679 TX 10716 peer received 10716, independent Mic sent 10719 RX 10712
+Independent Mic clock 512 frames, -200 ppm, 1800 us offset, 20216 packets, longest burst interval 10.759 ms
+Peer scheduling test deadline
+Native peer received 20212 packets, longest interval 5.856 ms

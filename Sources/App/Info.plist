@@ -1,0 +1,13 @@
+<plist version="1.0"><dict>
+<key>CFBundleIdentifier</key><string>local.audio.BridgeTwo</string>
+<key>CFBundleExecutable</key><string>Bridge</string>
+<key>CFBundleName</key><string>Bridge</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>CFBundleVersion</key><string>5</string>
+<key>NSMicrophoneUsageDescription</key><string>Mix selected hardware and virtual inputs, including audio routed to VBAN.</string>
+<key>NSLocalNetworkUsageDescription</key><string>Exchange VBAN audio with your gaming PC.</string>
+<key>CFBundleDisplayName</key><string>Bridge</string>
+<key>CFBundleIconFile</key><string>Bridge.icns</string>
+<key>CFBundleShortVersionString</key><string>1.0.0</string>
+<key>LSMinimumSystemVersion</key><string>14.0</string>
+</dict></plist>

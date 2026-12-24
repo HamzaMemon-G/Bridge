@@ -1,0 +1,6 @@
+HAL status 0, restored 512 frames 1, blocks 4854, wrong size 0, peak 0.162 ms, over budget 0, longest interval 5.449 ms, gaps >8ms 0, timestamp discontinuities 0, unavailable 0, RX 19416 TX 19416 underruns 0 added 0
+Entry phase min -0.027 ms max 0.124 ms vs first callback, completions >1 period behind first callback cadence 0
+VBAN receive starvation 0 missing packets 0 late 0
+TX peak queued 512 frames
+Worker notification peak 8.294 ms
+Native peer returned 19416 packets, longest interval 13.375 ms

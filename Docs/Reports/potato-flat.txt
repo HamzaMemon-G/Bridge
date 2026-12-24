@@ -1,0 +1,13 @@
+Potato flat, 256 frames, 48 kHz, zero reserve
+Independent Bridge2Mix2ch_UID restored 512 frames 1, callbacks 3917, invalid 0, peak 0.004 ms, longest interval 5.384 ms, gaps >8ms 0, timestamp discontinuities 0, silent after start 0, reserve added 0
+Independent Bridge2Voice2ch_UID restored 512 frames 1, callbacks 3909, invalid 0, peak 0.004 ms, longest interval 5.366 ms, gaps >8ms 0, timestamp discontinuities 0, silent after start 0, reserve added 0
+Probe wall 20.807 s, CPU 1.89% of a core, physical footprint 7.59 MiB (no GUI, peer separate)
+HAL status 0, restored 512 frames 1, blocks 3903, wrong size 0, peak 0.096 ms, over budget 0, longest interval 5.406 ms, gaps >8ms 0, timestamp discontinuities 0, unavailable 0, RX 15612 TX 15612 underruns 0 added 0
+Entry phase min -0.017 ms max 0.061 ms vs first callback, completions >1 period behind first callback cadence 0
+VBAN receive starvation 0 missing packets 0 late 0
+RX edge shortfall 0 frames, recovery silence 0 frames, longest packet interval 5.528 ms
+TX peak queued 256 frames
+VBAN policy status 1
+Worker notification peak 0.027 ms
+Peer scheduling test deadline
+Native peer returned 15612 packets, longest interval 5.494 ms

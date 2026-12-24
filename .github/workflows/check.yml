@@ -1,0 +1,27 @@
+name: Bridge checks
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: bridge-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  macos:
+    runs-on: macos-15
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Check toolchain
+        run: |
+          swift --version
+          rustc --version
+          python3 --version
+          cargo fmt --check
+      - name: Run offline tests and verify bundles
+        run: bash Scripts/verify.sh

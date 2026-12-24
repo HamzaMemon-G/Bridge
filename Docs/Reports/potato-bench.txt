@@ -1,0 +1,6 @@
+Potato flat: median 20.83 us, p99 36.67 us, max 119.21 us, CPU there 101.54 us, peak CPU 101.54 us, over budget 0 (CPU 0, wall only 0)
+Potato EQ: median 43.79 us, p99 74.88 us, max 147.25 us, CPU there 129.33 us, peak CPU 129.33 us, over budget 0 (CPU 0, wall only 0)
+Potato clock: median 43.33 us, p99 76.42 us, max 145.29 us, CPU there 126.04 us, peak CPU 126.04 us, over budget 0 (CPU 0, wall only 0)
+Potato shared FX + multiband: median 35.79 us, p99 63.08 us, max 140.17 us, CPU there 119.29 us, peak CPU 119.29 us, over budget 0 (CPU 0, wall only 0)
+Potato mapped sends + ducking: median 33.71 us, p99 58.08 us, max 126.75 us, CPU there 110.88 us, peak CPU 111.88 us, over budget 0 (CPU 0, wall only 0)
+Potato true peak: median 53.96 us, p99 88.38 us, max 173.00 us, CPU there 135.71 us, peak CPU 135.71 us, over budget 0 (CPU 0, wall only 0)

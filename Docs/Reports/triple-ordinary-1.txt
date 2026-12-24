@@ -1,0 +1,21 @@
+Independent Bridge2Mix2ch_UID restored 512 frames 1, callbacks 8802, invalid 0, peak 0.005 ms, longest interval 5.386 ms, gaps >8ms 0, timestamp discontinuities 0, silent after start 0, reserve added 0
+Independent Bridge2Voice2ch_UID restored 512 frames 1, callbacks 8790, invalid 0, peak 0.003 ms, longest interval 5.371 ms, gaps >8ms 0, timestamp discontinuities 0, silent after start 0, reserve added 0
+HAL status 0, restored 512 frames 1, blocks 8778, wrong size 0, peak 0.114 ms, over budget 0, longest interval 5.379 ms, gaps >8ms 0, timestamp discontinuities 0, unavailable 0, RX 35112 TX 35112 underruns 2 added 0
+Entry phase min -0.033 ms max 0.024 ms vs first callback, completions >1 period behind first callback cadence 0
+VBAN receive starvation 2 missing packets 0 late 0
+TX peak queued 256 frames
+VBAN policy status 1
+Worker notification peak 0.028 ms
+RX starvation trace (at entry, 4 packets per completed block)
+block 1010 unsent 0 peer queue 0 in peer 0 local RX pending 0 worker peak 0.021 ms
+block 1011 unsent 0 peer queue 0 in peer 0 local RX pending 0 worker peak 0.021 ms
+block 1012 unsent 0 peer queue 4 in peer 0 local RX pending 0 worker peak 0.021 ms
+block 1013 unsent 0 peer queue 8 in peer 0 local RX pending 0 worker peak 0.021 ms
+RX starvation trace (at entry, 4 packets per completed block)
+block 4920 unsent 0 peer queue 0 in peer 0 local RX pending 0 worker peak 0.028 ms
+block 4921 unsent 0 peer queue 0 in peer 0 local RX pending 0 worker peak 0.028 ms
+block 4922 unsent 0 peer queue 4 in peer 0 local RX pending 0 worker peak 0.028 ms
+block 4923 unsent 0 peer queue 8 in peer 0 local RX pending 0 worker peak 0.028 ms
+Peer scheduling ordinary
+Native peer returned 35112 packets, longest interval 42.717 ms
+Background tasks completed (includes jobs finishing after probe): 5 four-job Swift release compiles, 101 one-minute stereo AAC encodes

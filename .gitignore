@@ -1,0 +1,14 @@
+/target/
+*.pkg
+.DS_Store
+*.app/
+*.driver/
+*.dSYM/
+__pycache__/
+*.py[cod]
+.env
+.env.*
+*.p12
+*.p8
+*.mobileprovision
+xcuserdata/

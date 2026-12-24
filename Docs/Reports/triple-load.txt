@@ -1,0 +1,11 @@
+Independent Bridge2Mix2ch_UID restored 512 frames 1, callbacks 12725, invalid 0, peak 0.004 ms, longest interval 5.379 ms, gaps >8ms 0, timestamp discontinuities 0, silent after start 0, reserve added 0
+Independent Bridge2Voice2ch_UID restored 512 frames 1, callbacks 12716, invalid 0, peak 0.004 ms, longest interval 5.384 ms, gaps >8ms 0, timestamp discontinuities 0, silent after start 0, reserve added 0
+HAL status 0, restored 512 frames 1, blocks 12708, wrong size 0, peak 0.109 ms, over budget 0, longest interval 5.387 ms, gaps >8ms 0, timestamp discontinuities 0, unavailable 0, RX 50832 TX 50832 underruns 0 added 0
+Entry phase min -0.020 ms max 0.048 ms vs first callback, completions >1 period behind first callback cadence 0
+VBAN receive starvation 0 missing packets 0 late 0
+TX peak queued 256 frames
+VBAN policy status 1
+Worker notification peak 0.027 ms
+Peer scheduling test deadline
+Native peer returned 50832 packets, longest interval 6.398 ms
+Background tasks completed (includes jobs finishing after probe): 7 four-job Swift release compiles, 145 one-minute stereo AAC encodes

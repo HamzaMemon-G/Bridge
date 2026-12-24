@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<installer-gui-script minSpecVersion="2">
+  <title>Bridge</title>
+  <options customize="always" require-scripts="true" hostArchitectures="arm64" rootVolumeOnly="true"/>
+  <domains enable_anywhere="false" enable_currentUserHome="false" enable_localSystem="true"/>
+  <welcome file="Welcome.html" mime-type="text/html"/>
+  <readme file="Setup.html" mime-type="text/html"/>
+  <license file="License.txt" mime-type="text/plain"/>
+  <conclusion file="Finish.html" mime-type="text/html"/>
+  <installation-check script="checkDestination()"/>
+  <script><![CDATA[
+    function checkDestination() {
+      var path = '/Applications/Bridge.app';
+      if (!system.files.fileExistsAtPath(path)) return true;
+      var info = system.files.plistAtPath(path + '/Contents/Info.plist');
+      if (info && info.CFBundleIdentifier == 'local.audio.BridgeTwo') return true;
+      my.result.type = 'Fatal';
+      my.result.message = 'Another app occupies /Applications/Bridge.app. Quit it and move it to a safe location before installing Bridge.';
+      return false;
+    }
+  ]]></script>
+  <volume-check><allowed-os-versions><os-version min="14.0"/></allowed-os-versions></volume-check>
+  <choices-outline>
+    <line choice="mixer"/>
+    <line choice="devices"/>
+  </choices-outline>
+  <choice id="mixer" title="Bridge mixer" description="Install the mixer in Applications. Your saved layouts stay in your user account." enabled="false" start_selected="true">
+    <pkg-ref id="local.audio.BridgeTwo.mixer"/>
+  </choice>
+  <choice id="devices" title="Six virtual audio devices" description="For first setup or driver updates. Deselect to update only the app. Restart your Mac after installing drivers." start_selected="true">
+    <pkg-ref id="local.bridge2.devices"/>
+  </choice>
+  <pkg-ref id="local.audio.BridgeTwo.mixer">#Mixer.pkg</pkg-ref>
+  <pkg-ref id="local.audio.BridgeTwo.mixer"><must-close><app id="local.audio.BridgeTwo"/></must-close></pkg-ref>
+  <pkg-ref id="local.bridge2.devices">#Devices.pkg</pkg-ref>
+</installer-gui-script>
