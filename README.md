@@ -4,7 +4,7 @@
 
 Bridge is an open-source audio mixer for macOS. Route audio between apps, hardware devices and VBAN streams. Send each input to multiple outputs with independent levels, processing and monitoring.
 
-**[Download for Apple silicon](https://github.com/HamzaMemon-G/Bridge/releases/download/v1.0.0-preview/Bridge-Setup.zip)** · [All downloads](https://github.com/HamzaMemon-G/Bridge/releases/tag/v1.0.0-preview) · [Mixer guide](Docs/GUIDE.md) · [Release notes](RELEASE_NOTES.md)
+[Official website](https://bridge.hamzamemon.me/) · **[Download for Apple silicon](https://github.com/HamzaMemon-G/Bridge/releases/download/v1.0.0-preview/Bridge-Setup.zip)** · [All downloads](https://github.com/HamzaMemon-G/Bridge/releases/tag/v1.0.0-preview) · [Mixer guide](Docs/GUIDE.md) · [Release notes](RELEASE_NOTES.md)
 
 > **Unsigned developer preview · macOS 14+**
 > macOS may block the installer. Read the [installation guide](PREVIEW.md) before opening it. Testing so far covers macOS 26.
