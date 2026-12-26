@@ -1,4 +1,6 @@
 import AVFoundation
+import Combine
+import CoreAudio
 import SwiftUI
 
 enum Brand {
@@ -106,6 +108,11 @@ struct SceneData: Codable, Equatable {
   var units: [Int: InsertAU]?
   var hardware: Patch?
   var pins: [Int: String]?
+  var skipAppLoopbacks: Bool?
+  var appMain: Bool { pins?[3]?.hasPrefix(CaptureSource.prefix) == true }
+  func skipsInput(_ i: Int) -> Bool {
+    (i == 4 || i == 12) && skipAppLoopbacks == true && appMain
+  }
   var reconnect: Bool?
   var expansion: MixTools?
   var wires: [Int: Wire]?
@@ -131,7 +138,38 @@ struct AudioPort: Identifiable, Hashable {
     return matches.count == 1 ? matches.first : nil
   }
 }
+struct StreamProgress {
+  private var last: UInt64?
+  private var advancedAt = 0.0
+  private var healthySince: Double?
+  private var retried = false
+  enum Action { case none, restart, warn }
+
+  mutating func resetObservation() {
+    last = nil
+    healthySince = nil
+  }
+
+  mutating func check(_ blocks: UInt64, canRestart: Bool,
+                      now: Double = ProcessInfo.processInfo.systemUptime) -> Action {
+    if last != blocks {
+      last = blocks
+      advancedAt = now
+      if healthySince == nil { healthySince = now }
+      if let since = healthySince, now - since >= 10 { retried = false }
+      return .none
+    }
+    healthySince = nil
+    guard now - advancedAt >= 1 else { return .none }
+    guard canRestart && !retried else { return .warn }
+    retried = true
+    resetObservation()
+    return .restart
+  }
+}
+
 final class Desk: ObservableObject {
+  private var progress = StreamProgress()
   @Published var alignmentWarning = ""
   var lastReport: SessionReport?
   @Published var mode = Mode.last
@@ -161,40 +199,177 @@ final class Desk: ObservableObject {
   }
   var pendingSave: DispatchWorkItem?
   private var timer: Timer?
+  private let capture = AppCapture()
+  private var sources = [CaptureSource]()
+  @Published var microphoneBlocked = false
+  private var usingMicrophone = false
+  private var generation = 0
+  private var startingHAL = false
+  private var deferredStop: String?
+  static func needsMicrophone(_ selected: [Int: AudioPort]) -> Bool {
+    selected.contains { isInput($0.key) && !$0.value.uid.hasPrefix(CaptureSource.prefix) }
+  }
+  func checkPermission(_ required: Bool, completion: @escaping (Bool) -> Void) {
+    guard required else { completion(true); return }
+    switch AVCaptureDevice.authorizationStatus(for: .audio) {
+    case .authorized: completion(true)
+    case .notDetermined: AVCaptureDevice.requestAccess(for: .audio, completionHandler: completion)
+    default: completion(false)
+    }
+  }
   func persist() {
     UserDefaults.standard.set(try? JSONEncoder().encode(config), forKey: mode.key("scene"))
   }
-  func watch() {
-    timer?.invalidate()
-    timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
-      guard let d = self, d.running else { return }
-      if healthy() == 0 {
-        let recover = d.config.reconnect == true
-        d.stop("Device changed • reconnect and restart")
-        if recover { d.waitForDevices() }
-        return
-      }
-      if d.config.alignmentMode > 0 {
-        let code = min(unit_refresh(0), unit_refresh(1))
-        let warning =
-          code == -70003
-          ? "AU delay exceeds the live range • stop and check alignment"
-          : (code < 0 ? "Could not read AU latency • previous timing retained" : "")
-        if d.alignmentWarning != warning {
-          if !warning.isEmpty {
-            d.status = warning
-          } else if d.status == d.alignmentWarning {
-            d.status = "Running"
+  private var outputListener: AudioObjectPropertyListenerBlock?
+  private var watchedOutput: AudioObjectID = 0
+  private var readingOutput = false
+  private var outputDirty = false
+  private static var outputProperties: [AudioObjectPropertyAddress] {
+    [AudioObjectPropertyAddress(mSelector: kAudioDevicePropertyNominalSampleRate,
+                                mScope: kAudioObjectPropertyScopeGlobal, mElement: 0),
+     AudioObjectPropertyAddress(mSelector: kAudioDevicePropertyStreamConfiguration,
+                                mScope: kAudioObjectPropertyScopeOutput, mElement: 0)]
+  }
+  private func unwatchOutput() {
+    readingOutput = false
+    outputDirty = false
+    guard let listener = outputListener else { return }
+    for var property in Self.outputProperties {
+      AudioObjectRemovePropertyListenerBlock(watchedOutput, &property, .main, listener)
+    }
+    outputListener = nil
+    watchedOutput = 0
+  }
+  private func watchOutput() {
+    let device = headsetOutput()
+    guard device != 0, config.reconnect == true, config.patch.custom?[5] == nil,
+          config.patch[pair: 5] == 0, config.matrixOut.width == 0 else { return }
+    let token = generation
+    let listener: AudioObjectPropertyListenerBlock = { [weak self] _, _ in
+      guard let d = self, token == d.generation, d.running else { return }
+      d.refreshOutput()
+    }
+    outputListener = listener
+    watchedOutput = device
+    for var property in Self.outputProperties {
+      AudioObjectAddPropertyListenerBlock(device, &property, .main, listener)
+    }
+    refreshOutput()
+  }
+  private func refreshOutput(checkHealth: Bool = false) {
+    let device = watchedOutput
+    guard device != 0, config.reconnect == true else { return }
+    if readingOutput { outputDirty = true; return }
+    readingOutput = true
+    let token = generation
+    // HAL may block during profile negotiation. Only pass the device ID
+    // across queues. A stop or restart invalidates the outstanding result.
+    DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+      #if SMOKE
+        let start = ProcessInfo.processInfo.systemUptime
+      #endif
+      let format = headsetFormat(device)
+      #if SMOKE
+        let readTime = ProcessInfo.processInfo.systemUptime - start
+      #endif
+      DispatchQueue.main.async { [weak self] in
+        guard let d = self, d.running, token == d.generation, device == d.watchedOutput else { return }
+        d.readingOutput = false
+        let again = d.outputDirty
+        d.outputDirty = false
+        guard d.config.reconnect == true else { return }
+        #if SMOKE
+          let started = ProcessInfo.processInfo.systemUptime
+        #endif
+        let result = refreshHeadset(device, format, Int32(d.config.rate), Int32(d.config.buffer))
+        #if SMOKE
+          if result != 0 {
+            print("A1 rebind", result, "HAL read µs", Int(readTime * 1e6),
+                  "main preparation µs", Int((ProcessInfo.processInfo.systemUptime - started) * 1e6))
           }
-          d.alignmentWarning = warning
+        #endif
+        if again {
+          d.refreshOutput(checkHealth: checkHealth)
+        } else if result < 0 || (checkHealth && result == 0 && headsetSwitching() == 0 && healthy() == 0) {
+          d.stop("Headset changed")
+          d.waitForDevices()
         }
       }
-      if let i = d.mode.active.first(where: { unit_error(UInt($0)) != 0 }) {
-        d.status = "Effect bypassed • " + labels[i] + " (" + String(unit_error(UInt(i))) + ")"
-      }
-      d.stats =
-        "RX  \(traffic(0))     TX  \(traffic(1))     Rejected  \(traffic(2))     Underruns  \(traffic(3))"
     }
+  }
+  func watch() {
+    timer?.invalidate()
+    progress.resetObservation()
+    var nextHealth = 0.0
+    // Only sample the existing block counter on fast ticks. HAL queries,
+    // process discovery and UI publication keep their one-second cadence.
+    let interval = config.reconnect == true ? 0.25 : 1.0
+    let clockTimer = Timer(timeInterval: interval, repeats: true) { [weak self] _ in
+      guard let d = self, d.running else { return }
+      let now = ProcessInfo.processInfo.systemUptime
+      if d.readingOutput || headsetSwitching() != 0 {
+        d.progress.resetObservation()
+        return
+      }
+      if now >= nextHealth {
+        nextHealth = max(nextHealth + 1, now + 0.875)
+        d.checkDevices()
+        guard d.running, !d.readingOutput else { return }
+      }
+      let warning = "Main audio clock stalled • Stop and restart when ready"
+      let safe = d.config.reconnect == true && !d.recorder.active && !d.player.playing && !d.player.paused
+      switch d.progress.check(renderMetric(11), canRestart: safe, now: now) {
+      case .restart:
+        d.stop("Restarting stalled audio clock")
+        d.waitForDevices()
+        return
+      case .warn: if d.status != warning { d.status = warning }
+      case .none:
+        if d.status == warning { d.status = "Engine live" }
+      }
+    }
+    clockTimer.tolerance = 0.01
+    timer = clockTimer
+    RunLoop.main.add(clockTimer, forMode: .common)
+  }
+  private func checkDevices() {
+    if self.usingMicrophone && AVCaptureDevice.authorizationStatus(for: .audio) != .authorized {
+      self.stop("Microphone access lost • Grant access and retry or relaunch")
+      self.microphoneBlocked = true
+      return
+    }
+    let devicesOK = healthy() != 0
+    if !devicesOK && self.watchedOutput != 0 && self.config.reconnect == true {
+      self.refreshOutput(checkHealth: true)
+      return
+    }
+    if !devicesOK || self.capture.changed {
+      let recover = self.config.reconnect == true
+      self.stop("Device changed • reconnect and restart")
+      if recover { self.waitForDevices() }
+      return
+    }
+    if self.config.alignmentMode > 0 {
+      let code = min(unit_refresh(0), unit_refresh(1))
+      let warning =
+        code == -70003
+        ? "AU delay exceeds the live range • stop and check alignment"
+        : (code < 0 ? "Could not read AU latency • previous timing retained" : "")
+      if self.alignmentWarning != warning {
+        if !warning.isEmpty {
+          self.status = warning
+        } else if self.status == self.alignmentWarning {
+          self.status = "Running"
+        }
+        self.alignmentWarning = warning
+      }
+    }
+    if let i = self.mode.active.first(where: { unit_error(UInt($0)) != 0 }) {
+      self.status = "Effect bypassed • " + labels[i] + " (" + String(unit_error(UInt(i))) + ")"
+    }
+    let summary =
+      "RX  \(traffic(0))     TX  \(traffic(1))     Rejected  \(traffic(2))     Underruns  \(traffic(3))"
+    if stats != summary { stats = summary }
   }
   private var latencyActivity: NSObjectProtocol?
   private var termination: NSObjectProtocol?
@@ -229,28 +404,64 @@ final class Desk: ObservableObject {
   @Published var status = "Choose devices and VBAN settings"
   @Published var stats = ""
   var locked: Bool { running || pending || recovering }
-  func scan() {
-    ports = (0..<scanDevices()).map {
+  func scan(binding: Bool = false) {
+    if !binding { sources = CaptureSource.discover() }
+    var found = (0..<scanDevices()).map {
       AudioPort(id: $0, name: String(cString: deviceName($0)), uid: String(cString: deviceUID($0)))
     }
+    if binding { capture.bind(&found) }
+    ports = found
   }
   func choices(_ i: Int) -> [AudioPort] {
+    if i == 3 {
+      return [AudioPort(id: -3, name: "Bridge Main 2ch", uid: "")] + sources.map(\.port)
+    }
     var options = [AudioPort(id: -1, name: "Off", uid: "")]
     if physical(i) { options.append(AudioPort(id: -2, name: "VBAN", uid: "")) }
+    if physical(i) { options += sources.map(\.port) }
     return options
       + ports.filter {
-        !$0.uid.isEmpty && !$0.name.hasPrefix("Bridge") && supports($0.id, isInput(i) ? 1 : 0) != 0
+        !$0.uid.isEmpty && !$0.uid.hasPrefix(CaptureSource.prefix)
+          && !$0.name.hasPrefix("Bridge") && supports($0.id, isInput(i) ? 1 : 0) != 0
       }
   }
   func label(_ p: AudioPort) -> String {
-    ports.filter { $0.name == p.name }.count > 1 ? p.name + " • " + p.uid : p.name
+    if p.uid.hasPrefix(CaptureSource.prefix) {
+      return sources.filter { $0.port.name == p.name }.count > 1
+        ? p.name + " • " + String(p.uid.dropFirst(CaptureSource.prefix.count)) : p.name
+    }
+    return ports.filter { $0.name == p.name }.count > 1 ? p.name + " • " + p.uid : p.name
   }
-  func resolve() -> [Int: AudioPort]? {
+  func otherStrip(_ uid: String, excluding index: Int) -> Int? {
+    guard uid.hasPrefix(CaptureSource.prefix) else { return nil }
+    return mode.inputs.first { $0 != index && config.pins?[$0] == uid }
+  }
+  func resolve(binding: Bool = false) -> [Int: AudioPort]? {
     var result = [Int: AudioPort]()
-    for i in mode.ports {
+    for i in mode.ports where !config.skipsInput(i) {
       let name = config.devices[i]
       if name == "Off" || name == "VBAN" { continue }
-      guard let port = AudioPort.match(ports, name, config.pins?[i]) else {
+      let pin = config.pins?[i]
+      if !binding, let pin, pin.hasPrefix(CaptureSource.prefix) {
+        guard (physical(i) || i == 3), !(config.patch.insert && i == 1) else {
+          status = "Select an app on Main or a free hardware input"
+          return nil
+        }
+        guard otherStrip(pin, excluding: i) == nil else {
+          status = name + " • Choose this app on only one strip"
+          return nil
+        }
+        guard let source = sources.first(where: { $0.port.uid == pin }) else {
+          status = name + " • Open the app, play audio and rescan"
+          return nil
+        }
+        result[i] = source.port
+        continue
+      }
+      guard let port = AudioPort.match(ports, name, pin) else {
+        // With a process clock on Main, absent optional loopbacks are not required.
+        if config.appMain,
+           [4, 8, 9, 12, 15].contains(i), name.hasPrefix("Bridge ") { continue }
         status = "Missing or ambiguous • " + name + " • reconnect, install drivers or reselect"
         return nil
       }
@@ -281,20 +492,39 @@ final class Desk: ObservableObject {
   func waitForDevices() {
     recovering = true
     status = "Waiting for original devices • Stop cancels"
-    timer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] timer in
+    var stable: [Int: AudioPort]?
+    var formats = [Int: UInt64]()
+    var checks = 0
+    let retry = Timer(timeInterval: 0.125, repeats: true) { [weak self] timer in
       guard let d = self, d.recovering else {
         timer.invalidate()
         return
       }
+      checks += 1
+      if checks >= 8 { timer.fireDate = Date(timeIntervalSinceNow: 1) }
       d.scan()
-      guard d.resolve() != nil else {
+      var observed = [Int: UInt64]()
+      guard let selected = d.resolve(), selected.allSatisfy({ i, port in
+        if port.id < 0 { return true }
+        let format = portFormat(port.id, isInput(i) ? 1 : 0)
+        observed[i] = format
+        return format != 0
+      }) else {
+        stable = nil
         d.status = "Waiting for original devices • Stop cancels"
+        return
+      }
+      guard stable == selected, formats == observed else {
+        stable = selected
+        formats = observed
         return
       }
       timer.invalidate()
       d.recovering = false
-      d.start()
+      d.start(resuming: true)
     }
+    timer = retry
+    RunLoop.main.add(retry, forMode: .common)
   }
   func sync() {
     config.updatePro(mode)
@@ -306,9 +536,16 @@ final class Desk: ObservableObject {
     UserDefaults.standard.set(try? JSONEncoder().encode(config), forKey: mode.key("scene"))
   }
   func stop(_ message: String = "Stopped") {
+    // Never tear down an IOProc while Core Audio is still starting it.
+    if startingHAL {
+      deferredStop = message
+      status = "Stopping when Core Audio returns…"
+      return
+    }
     timer?.invalidate()
     timer = nil
     recovering = false
+    unwatchOutput()
     let sessionConfig = config
     if running && config.buffer == 256 && !config.patch.insert {
       let need = mode.outputs.map { Int(reserve_needed(UInt($0))) }.max() ?? 0
@@ -326,6 +563,10 @@ final class Desk: ObservableObject {
     remote.endNetwork()
     player.stop()
     closeDevices()
+    capture.close()
+    ports.removeAll { $0.uid.hasPrefix(CaptureSource.prefix) }
+    usingMicrophone = false
+    generation += 1
     if running { lastReport = SessionReport(sessionConfig, mode) }
     alignmentWarning = ""
     if let token = latencyActivity {
@@ -340,7 +581,10 @@ final class Desk: ObservableObject {
     status = message
     stats = ""
   }
-  func start() {
+  func start(resuming: Bool = false) {
+    guard !locked else { return }
+    if !resuming { progress = StreamProgress() }
+    microphoneBlocked = false
     scan()
     let s = config
     guard let rx = UInt16(s.rx), let tx = UInt16(s.tx), rx > 0, tx > 0 else {
@@ -349,21 +593,29 @@ final class Desk: ObservableObject {
     }
     guard let chosen = resolve() else { return }
     pending = true
-    AVCaptureDevice.requestAccess(for: .audio) { ok in
+    let token = generation
+    let required = Self.needsMicrophone(chosen)
+    let apps = sources.filter { chosen.values.contains($0.port) }
+    if required { status = "Checking microphone access…" }
+    checkPermission(required) { ok in
       DispatchQueue.main.async { [self] in
-        guard pending else { return }
+        guard pending, token == generation else { return }
         guard ok else {
           pending = false
-          status = "Allow microphone access in Privacy & Security"
+          microphoneBlocked = true
+          status = "Allow microphone access and retry • Relaunch Bridge if still blocked"
           return
         }
         plugins.load(s, mode) { [self] failure in
+          guard token == generation else { return }
           pending = false
           if let failure = failure {
             stop(failure)
             return
           }
-          scan()
+          if let error = capture.prepare(apps) { stop(error); return }
+          usingMicrophone = required
+          scan(binding: true)
           var pinned = config
           var pins = pinned.pins ?? [:]
           for (i, port) in chosen {
@@ -372,8 +624,8 @@ final class Desk: ObservableObject {
           }
           pinned.pins = pins
           config = pinned
-          guard let selected = resolve() else {
-            plugins.close()
+          guard let selected = resolve(binding: true) else {
+            stop(status)
             return
           }
           s.updatePro(mode)
@@ -383,8 +635,7 @@ final class Desk: ObservableObject {
           }
           let code = setupNetwork(s, rx, tx)
           if code != 0 {
-            plugins.close()
-            finish()
+            stop()
             status =
               [
                 "", "Enter the PC IPv4 address", "Use distinct stream names of 1–16 bytes",
@@ -402,6 +653,7 @@ final class Desk: ObservableObject {
           for i in mode.ports {
             let name = s.devices[i]
             if name == "Off" || name == "VBAN" { continue }
+            if chosen[i] == nil { continue }
             guard let port = selected[i] else {
               stop("Device unavailable")
               return
@@ -435,14 +687,32 @@ final class Desk: ObservableObject {
           latencyActivity = ProcessInfo.processInfo.beginActivity(
             options: [.latencyCritical, .userInitiatedAllowingIdleSystemSleep],
             reason: "Bridge live audio")
-          guard startDevices() != 0 else {
-            stop("Cannot start patched devices")
-            return
+          // Starting a process tap can wait for system audio permission.
+          // Keep the UI responsive and serialize teardown with startup.
+          pending = true
+          startingHAL = true
+          status = apps.isEmpty ? "Starting audio…" : "Starting app audio • Check system audio access"
+          DispatchQueue.global(qos: .userInitiated).async { [self] in
+            let started = startDevices() != 0
+            DispatchQueue.main.async { [self] in
+              startingHAL = false
+              pending = false
+              if let message = deferredStop {
+                deferredStop = nil
+                stop(message)
+                return
+              }
+              guard started else {
+                stop(apps.isEmpty ? "Cannot start patched devices" : "Check system audio access and retry")
+                return
+              }
+              running = true
+              remote.beginNetwork(s.patch)
+              watch()
+              status = "Engine live"
+              watchOutput()
+            }
           }
-          running = true
-          remote.beginNetwork(s.patch)
-          watch()
-          status = "Engine live"
         }
       }
     }
@@ -504,8 +774,19 @@ struct Dial: View {
 }
 struct Meter: View {
   let id: Int, live: Bool
-  @State var levels = [0.0, 0.0]
-  var body: some View {
+  @ViewBuilder var body: some View {
+    if live { bars.onReceive(Self.ticks) { _ in update() } } else { bars }
+  }
+  // One connection for all live strips. No scheduled work while stopped.
+  private static let ticks = Timer.publish(every: 0.07, tolerance: 0.007, on: .main, in: .common)
+    .autoconnect().share()
+  @State private var levels = SIMD2<Double>.zero
+  static func next(_ previous: Double, peak: Float) -> Double {
+    let decay = previous > 0.001 ? previous * 0.82 : 0
+    guard peak > 0.001 else { return decay }
+    return max(decay, min(1, 1 + log10(Double(peak)) / 3))
+  }
+  private var bars: some View {
     HStack(spacing: 2) {
       ForEach(0..<2, id: \.self) { c in
         GeometryReader { g in
@@ -515,15 +796,13 @@ struct Meter: View {
             .background(Color.black.opacity(0.6))
         }
       }
-    }.frame(width: 13).onReceive(
-      Timer.publish(every: live ? 0.07 : 3600, on: .main, in: .common).autoconnect()
-    ) { _ in
-      guard live else { return }
-      for c in 0..<2 {
-        let v = Double(meter(UInt(id), UInt(c)))
-        levels[c] = max(levels[c] * 0.82, 1 + log10(max(0.001, v)) / 3)
-      }
-    }.onChange(of: live) { if !live { levels = [0, 0] } }
+    }.frame(width: 13)
+  }
+  private func update() {
+    let previous = levels
+    let next = SIMD2(Self.next(previous.x, peak: meter(UInt(id), 0)),
+                     Self.next(previous.y, peak: meter(UInt(id), 1)))
+    if next != previous { levels = next }
   }
 }
 struct Fader: View {
@@ -578,10 +857,10 @@ struct Strip: View {
         }
         Divider()
       } else {
-        Text(mode == .standard && ch.rack.name.isEmpty ? (i == 5 ? "A" : "B") : ch.title(i))
+        Text(mode == .core && ch.rack.name.isEmpty ? (i == 5 ? "A" : "B") : ch.title(i))
           .lineLimit(1).font(.headline).foregroundStyle(color)
       }
-      HStack(spacing: mode == .standard ? 16 : 5) {
+      HStack(spacing: mode == .core ? 16 : 5) {
         Meter(id: i, live: live).id(live)
         Fader(db: $ch.db, color: color)
         if isInput(i) {
@@ -597,7 +876,7 @@ struct Strip: View {
               .disabled(locked).opacity(locked ? 0.3 : 1).help(
                 locked ? "Return protected" : "Route to " + bus[j])
             }
-          }.frame(width: mode == .standard ? 64 : 37)
+          }.frame(width: mode == .core ? 64 : 37)
         }
       }
       Button(ch.db <= -60 ? "−∞ dB" : String(format: "%+.1f dB", ch.db)) { ch.db = 0 }.font(
@@ -661,7 +940,7 @@ struct SettingsPanel: View {
               "Resume audio and VBAN when the same devices return",
               isOn: Binding(get: { d.config.reconnect ?? false }, set: { d.config.reconnect = $0 }))
             Text(
-              "Checks every two seconds after a disconnect. Recording and file playback stay stopped. Stop cancels recovery."
+              "A dedicated Bluetooth A1 can switch profiles in place. Full recovery waits for two matching scans and leaves recording and file playback stopped. Stop cancels recovery."
             )
           }
         case 3:
@@ -793,10 +1072,11 @@ struct Console: View {
   func chooser(_ i: Int) -> some View {
     Menu {
       ForEach(d.choices(i)) { port in
-        Button(d.label(port)) {
+        let used = d.otherStrip(port.uid, excluding: i)
+        Button(d.label(port) + (used.map { " • On " + d.config.channels[$0].title($0) } ?? "")) {
           let s = port.name
           let pin: String? = port.uid.isEmpty ? nil : port.uid
-          if physical(i) && (s != d.config.devices[i] || pin != d.config.pins?[i]) {
+          if (physical(i) || i == 3) && (s != d.config.devices[i] || pin != d.config.pins?[i]) {
             d.config.channels[i].mask = 0
             d.config.channels[i].rack.wet = nil
             d.config.channels[i].rack.mapping = nil
@@ -810,11 +1090,23 @@ struct Console: View {
           pins[i] = pin
           d.config.pins = pins
           d.config.devices[i] = s
+          if pin?.hasPrefix(CaptureSource.prefix) == true {
+            d.status = "Enable a send such as A1 • Capture mutes the app’s original output"
+          }
           if i == 0 {
             d.config.channels[0].mask &= ~8
             if s != "VBAN" { d.config.receive = false }
           }
-        }
+        }.disabled(used != nil)
+      }
+      if physical(i) || i == 3 {
+        Divider()
+        Button("Rescan apps and devices") { d.scan() }
+      }
+      if i == 3 && d.config.appMain && d.mode != .core {
+        Toggle(d.mode == .pro ? "Skip Aux and Extra inputs" : "Skip Aux input",
+          isOn: Binding(get: { d.config.skipAppLoopbacks == true },
+                        set: { d.config.skipAppLoopbacks = $0 }))
       }
     } label: {
       Text(
@@ -826,10 +1118,10 @@ struct Console: View {
   }
   var consoleWidth: CGFloat {
     min(
-      d.mode == .potato ? 1860 : d.mode == .standard ? 1070 : 1196,
+      d.mode == .pro ? 1860 : d.mode == .core ? 1070 : 1196,
       (NSScreen.main?.visibleFrame.width ?? 1240) - 32)
   }
-  var masterWidth: CGFloat { d.mode == .potato ? 572 : d.mode == .standard ? 310 : 354 }
+  var masterWidth: CGFloat { d.mode == .pro ? 572 : d.mode == .core ? 310 : 354 }
   var inputWidth: CGFloat {
     let count = CGFloat(d.mode.inputs.count)
     return max(148, (consoleWidth - 26 - 22 - masterWidth - count * 6) / count)
@@ -844,10 +1136,10 @@ struct Console: View {
           .system(size: 12, weight: .bold)
         ).foregroundStyle(d.config.channels[i].color(i))
       }.buttonStyle(.plain).help("Channel studio")
-      if physical(i) {
+      if physical(i) || i == 3 {
         chooser(i).frame(height: 25)
       } else {
-        Text(i == 3 ? "Main" : i == 4 ? "Aux" : "Extra").font(.callout).frame(
+        Text((i == 4 ? "Aux" : "Extra") + (d.config.skipsInput(i) ? " • Off" : "")).font(.callout).frame(
           height: 25)
       }
       Strip(
@@ -911,7 +1203,7 @@ struct Console: View {
               index = 0
               d.change(m)
             } label: {
-              Text(m.title).fontWeight(.medium)
+              Text(m.title).fontWeight(.medium).monospacedDigit()
                 .foregroundStyle(selected ? Brand.carbon : Brand.paper)
                 .frame(maxWidth: .infinity, minHeight: 23)
                 .background(
@@ -929,7 +1221,7 @@ struct Console: View {
           .system(.caption, design: .monospaced)
         ).foregroundStyle(.secondary)
         Spacer()
-        if d.mode == .potato {
+        if d.mode == .pro {
           Text("Scroll across for all strips or open Matrix").foregroundStyle(.secondary)
         }
       }.padding(.horizontal, 5)
@@ -945,9 +1237,9 @@ struct Console: View {
               }
             }
             Text(
-              d.mode == .standard
+              d.mode == .core
                 ? "A1 + A2 share A    •    B   Mix"
-                : d.mode == .potato
+                : d.mode == .pro
                   ? "B1   Mix      B2   Voice      B3   Stream" : "B1   Mix      B2   Voice"
             ).font(.caption).foregroundStyle(gold)
             Divider()
@@ -969,17 +1261,24 @@ struct Console: View {
           }.frame(width: masterWidth).padding(11)
             .background(
               panel, in: RoundedRectangle(cornerRadius: 9))
-        }.frame(height: d.mode == .potato ? 582 : 512)
+        }.frame(height: d.mode == .pro ? 582 : 512)
       }
       HStack {
         Circle().fill(d.running ? mint : gold).frame(width: 8, height: 8)
         Text(d.status)
+        if d.microphoneBlocked {
+          Button("Microphone Settings") {
+            if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone") {
+              NSWorkspace.shared.open(url)
+            }
+          }
+        }
         Spacer()
         Text(d.stats).monospacedDigit().foregroundStyle(.secondary)
       }.font(.callout).padding(.horizontal, 5)
     }.padding(13).frame(
       width: consoleWidth,
-      height: d.mode == .potato ? 732 : 666
+      height: d.mode == .pro ? 732 : 666
     ).background(Brand.carbon).tint(Brand.signal)
       .background {
         ForEach(0..<32, id: \.self) { k in
@@ -991,8 +1290,7 @@ struct Console: View {
       .onAppear {
         d.remote.desk = d
         d.remote.load(d.mode)
-        d.scan()
-        d.sync()
+        if !d.locked { d.scan(); d.sync() }
       }
       .sheet(isPresented: $proOpen) { ProPanel(d: d) }
       .sheet(isPresented: $toolsOpen) { ToolPanel(d: d) }
@@ -1015,26 +1313,62 @@ struct Console: View {
     @ObservedObject var d: Desk
     @ObservedObject var rec: Recorder
     @Environment(\.openWindow) var openWindow
+    @State private var inputs = false
+    private func row(_ i: Int) -> some View {
+      let channel = d.config.channels[i]
+      let source = d.config.devices[i]
+      let name: String
+      if let custom = channel.extra?.name, !custom.isEmpty { name = custom }
+      else if isInput(i) && source.hasPrefix("App · ") { name = String(source.dropFirst(6)) }
+      else if let bit = masters.firstIndex(of: i) { name = d.mode.name(bit) }
+      else { name = labels[i] }
+      return HStack(spacing: 8) {
+        Button { d.config.channels[i].mute.toggle() } label: {
+          Image(systemName: channel.mute ? "speaker.slash.fill" : "speaker.wave.2.fill")
+            .foregroundStyle(channel.mute ? Brand.signal : Color.secondary).frame(width: 20)
+        }.buttonStyle(.plain).accessibilityLabel((channel.mute ? "Unmute " : "Mute ") + name)
+        Text(name).lineLimit(1).frame(width: 88, alignment: .leading).help(name + " • " + source)
+        Slider(value: $d.config.channels[i].db, in: -60...12, step: 0.5)
+          .controlSize(.small).accessibilityLabel(name + " gain")
+        Text(channel.db <= -60 ? "−∞" : String(format: "%+.1f", channel.db))
+          .monospacedDigit().frame(width: 44, alignment: .trailing).help("Gain in dB")
+      }.frame(height: 26)
+    }
     var body: some View {
-      Text(d.status)
-      Button("Show mixer") {
-        openWindow(id: "console")
-        NSApp.activate(ignoringOtherApps: true)
-      }
-      if rec.active { Button("Stop recording") { rec.stop() } }
-      if d.recovering { Button("Cancel recovery") { d.stop() } }
-      if d.running {
-        Button(d.config.channels[8].mute ? "Unmute B1" : "Mute B1") {
-          d.config.channels[8].mute.toggle()
+      VStack(alignment: .leading, spacing: 10) {
+        HStack {
+          Image(nsImage: Brand.tray).foregroundStyle(Brand.signal)
+          Text("Bridge").font(.headline)
+          Text(d.mode.title).foregroundStyle(.secondary)
+          Spacer()
+          Button("Show mixer") {
+            openWindow(id: "console")
+            NSApp.activate(ignoringOtherApps: true)
+          }
         }
-        Button("Mute all outputs") { for i in d.mode.outputs { d.config.channels[i].mute = true } }
-        Button("Stop engine") { d.stop() }
-      }
-      Divider()
-      Button("Quit Bridge") {
-        d.stop()
-        NSApp.terminate(nil)
-      }
+        Text(d.status).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+        Picker("Channels", selection: $inputs) {
+          Text("Outputs").tag(false)
+          Text("Inputs").tag(true)
+        }.labelsHidden().pickerStyle(.segmented)
+        ForEach(inputs ? d.mode.inputs : d.mode.outputs, id: \.self) { i in row(i) }
+        Divider()
+        if rec.active { Button("Stop recording") { rec.stop() } }
+        HStack {
+          Button("Mute all outputs") {
+            var scene = d.config
+            for i in d.mode.outputs { scene.channels[i].mute = true }
+            d.config = scene
+          }
+          Spacer()
+          if d.locked {
+            Button(d.recovering ? "Cancel recovery" : "Stop") { d.stop() }
+          } else {
+            Button("Start") { d.start() }
+          }
+          Button("Quit") { d.stop(); NSApp.terminate(nil) }
+        }.controlSize(.small)
+      }.padding(14).frame(width: 346).tint(Brand.signal)
     }
   }
   @main struct BridgeApp: App {
@@ -1051,7 +1385,7 @@ struct Console: View {
           Image(nsImage: Brand.tray)
           if d.running { Image(systemName: "circle.fill").font(.system(size: 5)) }
         }.accessibilityLabel(d.running ? "Bridge running" : "Bridge stopped")
-      }
+      }.menuBarExtraStyle(.window)
     }
   }
 #endif

@@ -69,7 +69,7 @@ enum MixScript {
         continue
       }
       if path[0] == "surround", path.count == 2 {
-        guard mix.field.pairs > 0, !mix.patch.insert, mode != .standard else {
+        guard mix.field.pairs > 0, !mix.patch.insert, mode != .core else {
           throw fail("No surround group")
         }
         switch path[1] {

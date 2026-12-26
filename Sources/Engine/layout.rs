@@ -1,5 +1,5 @@
 use super::*;
-// Preserve legacy strip numbers and mask bits for all saved Banana mixes.
+// Preserve legacy strip numbers and mask bits for all saved Plus mixes.
 pub const OUT: [usize; 8] = [5, 6, 7, 8, 9, 13, 14, 15];
 static MODE: U = U::new(1);
 #[no_mangle]

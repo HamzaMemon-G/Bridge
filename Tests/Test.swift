@@ -4,10 +4,10 @@ import Foundation
 @main struct Smoke {
   static func main() throws {
     layout(1)
-    var pro = Mode.potato.initial()
-    let isolated = try MixScript.run("Strip[0].Solo = on\nStrip[2].Solo = exclusive", pro, .potato)
+    var pro = Mode.pro.initial()
+    let isolated = try MixScript.run("Strip[0].Solo = on\nStrip[2].Solo = exclusive", pro, .pro)
     precondition(isolated.channels.filter { $0.solo }.count == 1 && isolated.channels[2].solo)
-    let cleared = try MixScript.run("Mixer.ClearSolos = on", isolated, .potato)
+    let cleared = try MixScript.run("Mixer.ClearSolos = on", isolated, .pro)
     precondition(!cleared.channels.contains { $0.solo })
     var timing = pro
     var fast = timing
@@ -39,9 +39,9 @@ import Foundation
     var livePatch = LiveOutput()
     livePatch.width = 8
     livePatch.lanes = [15, 14, 1, 0, 0, 0, -1, -1]
-    precondition(livePatch.valid(.potato) && !livePatch.valid(.banana))
+    precondition(livePatch.valid(.pro) && !livePatch.valid(.plus))
     livePatch.lanes[0] = 16
-    precondition(!livePatch.valid(.potato))
+    precondition(!livePatch.valid(.pro))
     timing.patch.insert = true
     precondition(timing.startupFrames == 0)
     timing.patch.insert = false
@@ -56,7 +56,7 @@ import Foundation
     precondition(timing.startupFrames == 0)
     pro.field.pairs = 4
     pro.channels[3].mask = 8
-    let spatial = try MixScript.run("Strip[5].Upmix = on", pro, .potato)
+    let spatial = try MixScript.run("Strip[5].Upmix = on", pro, .pro)
     let routed = spatial.channels[3]
     precondition(
       routed.mask == 47 && routed.rack[send: 1].byte == 34 && routed.rack[send: 2].byte == 32
@@ -65,9 +65,9 @@ import Foundation
     lockedMix[link: 6].on = true
     lockedMix[link: 6].ip = lockedMix.peer
     let savedMix = lockedMix
-    precondition(!lockedMix.upmix(0, .potato) && lockedMix == savedMix)
+    precondition(!lockedMix.upmix(0, .pro) && lockedMix == savedMix)
     print("PASS • stereo upmix, preserved B route and protected return")
-    precondition(pro.place(3, 7, .potato))
+    precondition(pro.place(3, 7, .pro))
     precondition(pro.channels[3].mask == 40 && pro.channels[3].rack[send: 5].map == 6)
     let edited = try MixScript.run(
       """
@@ -77,8 +77,8 @@ import Foundation
       Bus[0].Wet = 0.5
       Surround.Gain -= 6
       Strip[0].Pan += 0.5
-      """, pro, .potato)
-    for mode in [Mode.standard, .banana, .potato] {
+      """, pro, .pro)
+    for mode in [Mode.core, .plus, .pro] {
       var original = mode.initial()
       original.devices[0] = "VBAN"
       let wet = try MixScript.run(
@@ -153,12 +153,12 @@ import Foundation
     precondition(
       rack.safe && rack.ceiling == -2 && rack.eq[0].db == 3 && edited.field.db == -6
         && edited[au: 5].wet == 0.5)
-    precondition((try? MixScript.run("Bus[0].Mute += 1", pro, .potato)) == nil)
-    precondition((try? MixScript.run("Bus[0].Ceiling += 1", pro, .potato)) == nil)
-    precondition(Remote.response(MacroStep(action: 4), edited, .potato) == 96)
-    precondition(Remote.response(MacroStep(target: 3, action: 12), pro, .potato) == 127)
+    precondition((try? MixScript.run("Bus[0].Mute += 1", pro, .pro)) == nil)
+    precondition((try? MixScript.run("Bus[0].Ceiling += 1", pro, .pro)) == nil)
+    precondition(Remote.response(MacroStep(action: 4), edited, .pro) == 96)
+    precondition(Remote.response(MacroStep(target: 3, action: 12), pro, .pro) == 127)
     let patchEdit = try MixScript.run(
-      "Strip[0].Wet = 0.3\nStrip[0].Bypass = on\nStrip[0].Speaker = sr", pro, .potato)
+      "Strip[0].Wet = 0.3\nStrip[0].Bypass = on\nStrip[0].Speaker = sr", pro, .pro)
     precondition(
       patchEdit[au: 0].dry && patchEdit[au: 0].wet == 0.3
         && patchEdit.channels[0].rack[send: 2].map == 6)
@@ -173,8 +173,8 @@ import Foundation
     var loadedAU = pro
     loadedAU[au: 3] = InsertAU(effect: item)
     loadedAU = try JSONDecoder().decode(SceneData.self, from: JSONEncoder().encode(loadedAU))
-    loadedAU.updatePro(.potato)
-    precondition(loadedAU[au: 3].effect == item && loadedAU.prepareUnits(.potato) == nil)
+    loadedAU.updatePro(.pro)
+    precondition(loadedAU[au: 3].effect == item && loadedAU.prepareUnits(.pro) == nil)
     precondition(unit_recall(3, kLowPassParam_CutoffFrequency, 900) == 0)
     precondition(loadedAU[au: 3].capture(3))
     let controls = loadedAU[au: 3].parameters!
@@ -191,7 +191,7 @@ import Foundation
     set_host(nil, 0)
     unit_close()
     let savedAU = try JSONDecoder().decode(SceneData.self, from: JSONEncoder().encode(loadedAU))
-    precondition(savedAU.prepareUnits(.potato) == nil)
+    precondition(savedAU.prepareUnits(.pro) == nil)
     var recalled = savedAU[au: 3]
     precondition(recalled.capture(3) && recalled.parameters == controls)
     set_host(nil, 0)
@@ -199,7 +199,7 @@ import Foundation
     var presetMix = pro
     presetMix[au: 3] = imported
     let roundTrip = try JSONDecoder().decode(SceneData.self, from: JSONEncoder().encode(presetMix))
-    precondition(roundTrip.prepareUnits(.potato) == nil)
+    precondition(roundTrip.prepareUnits(.pro) == nil)
     var check = roundTrip[au: 3]
     precondition(check.capture(3) && check.parameters == controls)
     set_host(nil, 0)
@@ -208,8 +208,8 @@ import Foundation
     print("PASS • AU discovery, strip insert warmup and recall, scripted bypass and speaker")
     for kind in 1...4 {
       pro[au: 5] = InsertAU(kind: kind, wet: 1)
-      pro.updatePro(.potato)
-      if let e = pro.prepareUnits(.potato) { fatalError(e) }
+      pro.updatePro(.pro)
+      if let e = pro.prepareUnits(.pro) { fatalError(e) }
       var signal = [Float](repeating: 0, count: 1024)
       signal[0] = 1
       unit_render(5, &signal, 512)
@@ -260,8 +260,8 @@ import Foundation
       precondition(m.inputs.count == [3, 5, 8][m.id])
       precondition(m.outputs.count == [2, 5, 8][m.id])
     }
-    var snapshot = Mode.potato.initial()
-    precondition(PortableMix(version: 1, mode: 2, channels: snapshot.channels).valid(.potato))
+    var snapshot = Mode.pro.initial()
+    precondition(PortableMix(version: 1, mode: 2, channels: snapshot.channels).valid(.pro))
     let legacy = try JSONDecoder().decode(SceneData.self, from: JSONEncoder().encode(snapshot))
     precondition(!legacy.tools.enabled && !legacy.tools.direct && legacy[wire: 8].quality == -1)
     for code in 0..<4 {
@@ -295,7 +295,7 @@ import Foundation
       wire.txLanes = [0, 1, 6, 7]
       cfg[wire: 8] = wire
       precondition(cfg.blocked(0, 0) && cfg.blocked(0, 3))
-      if m != .standard { precondition(!cfg.blocked(0, 4)) }
+      if m != .core { precondition(!cfg.blocked(0, 4)) }
       cfg[wire: 0].rxSides = Sides(left: 4, right: 5)
       precondition(cfg[wire: 0].apply(0, m))
       cfg.output = "Private stream"
@@ -336,10 +336,10 @@ import Foundation
     let restored = try JSONDecoder().decode(SceneData.self, from: JSONEncoder().encode(snapshot))
     precondition(restored == snapshot)
     snapshot.channels[5].rack.bands.amounts = []
-    precondition(!PortableMix(version: 1, mode: 2, channels: snapshot.channels).valid(.potato))
+    precondition(!PortableMix(version: 1, mode: 2, channels: snapshot.channels).valid(.pro))
     snapshot.channels[5].rack.compression = nil
     snapshot.channels[0].rack.sends = []
-    precondition(!PortableMix(version: 1, mode: 2, channels: snapshot.channels).valid(.potato))
+    precondition(!PortableMix(version: 1, mode: 2, channels: snapshot.channels).valid(.pro))
     let d = Desk()
     d.config = SceneData()
     d.config.channels[3].rack.name = "Music"
@@ -371,15 +371,15 @@ import Foundation
     d.remote.slots[0] = BindingSlot(target: 3, action: 3, midi: 0xb001)
     print("PASS • 14-bit fader and pan, exact round trips, no toggle spill")
     let old = Data(#"[{"target":3,"action":10,"scene":"Call","midi":45057}]"#.utf8)
-    let migrated = BindingSlot.load(old, .banana)
+    let migrated = BindingSlot.load(old, .plus)
     precondition(
       migrated.count == 32 && migrated[0].steps[0].scene == "Call" && migrated[0].midi == 0xb001)
     precondition(migrated[8...].allSatisfy { $0.steps[0].action == 15 })
     precondition(Set((0..<32).map(BindingSlot.key)).count == 32)
     let savedConfig = d.config
     let previousMode = d.mode
-    d.mode = .banana
-    d.remote.slots = BindingSlot.load(nil, .banana)
+    d.mode = .plus
+    d.remote.slots = BindingSlot.load(nil, .plus)
     var scene = d.config.channels
     scene[3].db = -18
     scene[0].mask = 8
@@ -393,7 +393,7 @@ import Foundation
     ]
     d.remote.slots[31] = macro
     let encoded = try JSONEncoder().encode(d.remote.slots)
-    precondition(BindingSlot.load(encoded, .banana) == d.remote.slots)
+    precondition(BindingSlot.load(encoded, .plus) == d.remote.slots)
     d.remote.handle(0x2090_3c7f)
     precondition(
       d.config.channels[3].db == -15 && d.config.channels[3].mute
@@ -408,7 +408,7 @@ import Foundation
     ]
     d.remote.execute(8, keyboard: true)
     precondition(!d.config.channels[3].mute && d.config.channels[3].db == 12)
-    d.mode = .standard
+    d.mode = .core
     d.remote.slots[16].steps = [MacroStep(target: 3, action: 6), MacroStep(target: 15, action: 16)]
     let before = d.config
     d.remote.execute(16, keyboard: true)
@@ -493,6 +493,96 @@ import Foundation
       AudioPort.match(ports, "USB", nil) == nil
         && AudioPort.match(ports, "Old name", "two") == ports[1])
     precondition(AudioPort.match(ports, "USB", "lost") == nil)
+    for key in ["scene", "scenes", "macros", "composite"] {
+      precondition(Mode.allCases.map { $0.key(key) } == [key + ".Standard", key, key + ".Potato"])
+    }
+    precondition(Mode.allCases.map { $0.title } == ["Core", "Plus", "Pro"])
+    print("PASS • Layout names preserve DP1 scene, shortcut and mapping keys")
+    let browser = BrowserOwner(id: "com.google.Chrome", name: "Chrome", root: "/Apps/Chrome.app")
+    let helper = browser.root + "/Contents/Frameworks/Helper.app/Contents/MacOS/Helper"
+    precondition(BrowserOwner.match(helper, in: [browser])?.id == browser.id)
+    for other in ["/System/Library/WebKit", "/Apps/Chrome.app.backup/Contents/Helper",
+                  "/Apps/Chrome.app/Contents/../Unrelated"] {
+      precondition(BrowserOwner.match(other, in: [browser]) == nil)
+    }
+    let safari = BrowserOwner(id: "com.apple.Safari", name: "Safari", root: "/Applications/Safari.app")
+    let gpu = "/WebKit.framework/Versions/A/XPCServices/com.apple.WebKit.GPU.xpc/Contents/MacOS/com.apple.WebKit.GPU"
+    let service = "/System/Library/StagedFrameworks/Safari" + gpu
+    precondition(BrowserOwner.match(service, in: [browser, safari])?.id == safari.id)
+    precondition(BrowserOwner.match("/System/Volumes/Preboot/Cryptexes/App" + service, in: [safari])?.id == safari.id)
+    precondition(BrowserOwner.match("/System/Library/Frameworks" + gpu, in: [safari]) == nil)
+    precondition(BrowserOwner.match(service, in: [browser]) == nil)
+    let nested = BrowserOwner(id: "other", name: "Other",
+      root: browser.root + "/Contents/Frameworks/Helper.app")
+    precondition(BrowserOwner.match(helper, in: [browser, nested]) == nil)
+    precondition(Meter.next(0, peak: 0) == 0)
+    precondition(Meter.next(0, peak: 2) == 1)
+    precondition(abs(Meter.next(0, peak: 0.1) - 2.0 / 3) < 0.00001)
+    var decaying = 1.0
+    for _ in 0..<50 { decaying = Meter.next(decaying, peak: 0) }
+    precondition(decaying == 0)
+    print("PASS • Meter floor, ceiling, logarithmic level and idle settling")
+    var progress = StreamProgress()
+    precondition(progress.check(10, canRestart: true, now: 0) == .none)
+    for t in [0.25, 0.5, 0.75, 0.99] {
+      precondition(progress.check(10, canRestart: true, now: t) == .none)
+    }
+    precondition(progress.check(10, canRestart: false, now: 1) == .warn)
+    precondition(progress.check(10, canRestart: true, now: 1.25) == .restart)
+    precondition(progress.check(0, canRestart: true, now: 2) == .none)
+    precondition(progress.check(0, canRestart: true, now: 3) == .warn)
+    progress.resetObservation()
+    for n in 1...41 {
+      precondition(progress.check(UInt64(n), canRestart: true, now: 4 + Double(n)/4) == .none)
+    }
+    precondition(progress.check(41, canRestart: true, now: 15.25) == .restart)
+    print("PASS • Browser helper ownership, ambiguous paths and bounded clock recovery")
+    let watch = CaptureWatch()
+    precondition(watch.needsScan() && watch.needsScan())
+    watch.start()
+    precondition(watch.needsScan())
+    if watch.observing {
+      for _ in 1...29 { precondition(!watch.needsScan()) }
+      precondition(watch.needsScan())
+      watch.invalidate()
+      watch.invalidate()
+      precondition(watch.needsScan() && !watch.needsScan())
+    }
+    watch.stop()
+    precondition(!watch.observing && watch.needsScan())
+    print("PASS • Capture watch fallback, coalescing and teardown")
+    let appSource = AudioPort(id: -100, name: "App · Test", uid: CaptureSource.prefix + "org.example.player")
+    precondition(!Desk.needsMicrophone([3: appSource, 5: ports[0]]))
+    precondition(Desk.needsMicrophone([3: appSource, 0: ports[1]]))
+    precondition(Desk.needsMicrophone([3: ports[0]]))
+    let priorPorts = d.ports
+    for layout in Mode.allCases {
+      d.mode = layout
+      var scene = layout.initial()
+      scene.devices[3] = appSource.name
+      scene.pins = [3: appSource.uid]
+      d.ports = [appSource] + [4, 8, 9, 12, 15].map {
+        AudioPort(id: Int32($0), name: scene.devices[$0], uid: "loop-\($0)")
+      }
+      d.config = scene
+      precondition(d.otherStrip(appSource.uid, excluding: 0) == 3)
+      precondition(d.otherStrip(appSource.uid, excluding: 3) == nil)
+      let baseline = d.resolve(binding: true)!
+      precondition(Desk.needsMicrophone(baseline) == (layout != .core))
+      scene.skipAppLoopbacks = true
+      d.config = try JSONDecoder().decode(SceneData.self, from: JSONEncoder().encode(scene))
+      let reduced = d.resolve(binding: true)!
+      precondition(!Desk.needsMicrophone(reduced) && reduced[8] != nil)
+      precondition(reduced == baseline.filter { $0.key != 4 && $0.key != 12 })
+      d.config.skipAppLoopbacks = false
+      precondition(d.resolve(binding: true) == baseline)
+      scene.pins = nil
+      precondition(!scene.skipsInput(4) && !scene.skipsInput(12))
+    }
+    d.mode = previousMode
+    d.config = savedConfig
+    d.ports = priorPorts
+    print("PASS • App Main preserves virtual outputs and restores optional inputs in all layouts")
     let oldPort = AudioPort(id: 1, name: "Bridge2Main 2ch", uid: "Bridge2Main2ch_UID")
     let newPort = AudioPort(id: 1, name: "Bridge Main 2ch", uid: oldPort.uid)
     precondition(AudioPort.match([oldPort], newPort.name, nil) == oldPort)
@@ -580,11 +670,11 @@ import Foundation
     let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: false)
     defer { try? FileManager.default.removeItem(at: dir) }
-    rec.beginFiles(Mode.potato.active, 48000) { dir.appendingPathComponent(labels[$0] + ".wav") }
+    rec.beginFiles(Mode.pro.active, 48000) { dir.appendingPathComponent(labels[$0] + ".wav") }
     control(3, 0, 0, 1, 8, 1, 1, 1, 0, 0)
     for _ in 0..<10 { process(3, samples, nil, 2, nil, nil, 0, 256) }
     rec.stop()
-    for i in Mode.potato.active {
+    for i in Mode.pro.active {
       let track = try AVAudioFile(forReading: dir.appendingPathComponent(labels[i] + ".wav"))
       precondition(track.length == 2560)
       try track.read(into: buf, frameCount: 256)
@@ -595,7 +685,7 @@ import Foundation
     for width in [2, 4, 6, 8] {
       let wav = dir.appendingPathComponent("composite-\(width).wav")
       let map = CompositeMap(width: width, lanes: [7, 6, -1, 16, 6, 7, 17, -1])
-      rec.composite(map, .potato, 48000, wav)
+      rec.composite(map, .pro, 48000, wav)
       precondition(rec.active, rec.message)
       let input = (0..<512).map { Float($0 % 2 == 0 ? 0.25 : -0.5) }
       for _ in 0..<12 { process(3, input, nil, 2, nil, nil, 0, 256) }

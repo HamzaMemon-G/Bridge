@@ -133,8 +133,8 @@ extension SceneData {
   }
   mutating func upmix(_ i: Int, _ mode: Mode) -> Bool {
     let n = field.pairs
-    guard !patch.insert, mode.inputs.contains(i), mode != .standard,
-      n == 3 || (n == 4 && mode == .potato)
+    guard !patch.insert, mode.inputs.contains(i), mode != .core,
+      n == 3 || (n == 4 && mode == .pro)
     else { return false }
     let bits = mode.bits.prefix(n)
     guard !bits.contains(where: { blocked(i, $0) }) else { return false }
@@ -192,13 +192,13 @@ struct ProPanel: View {
       if tab == 3 {
         LivePatch(d: d)
       } else if tab == 0 {
-        if d.mode == .standard || d.config.patch.insert || d.config.matrixOut.width > 0 {
-          Text("Use Banana or Potato with the external insert and Composite off.")
+        if d.mode == .core || d.config.patch.insert || d.config.matrixOut.width > 0 {
+          Text("Use Plus or Pro with the external insert and Composite off.")
         } else {
           Picker("Hardware group", selection: $d.config.field.pairs) {
             Text("Off").tag(0)
             Text("5.1").tag(3)
-            if d.mode == .potato { Text("7.1").tag(4) }
+            if d.mode == .pro { Text("7.1").tag(4) }
           }.disabled(d.locked)
           Text(
             "Patch consecutive stereo pairs on one interface. A1 carries fronts, A2 center and filtered LFE, A3 surrounds and A4 rears. Group changes also affect recording and VBAN sends."
@@ -397,7 +397,7 @@ struct LiveOutput: Codable, Equatable {
   var lanes = (0..<8).map { Int32($0) }
   func valid(_ mode: Mode) -> Bool {
     width == 0
-      || (mode != .standard && [2, 4, 6, 8].contains(width) && width <= mode.speakers.count * 2
+      || (mode != .core && [2, 4, 6, 8].contains(width) && width <= mode.speakers.count * 2
         && lanes.count == 8
         && lanes.prefix(width).allSatisfy { $0 >= -1 && $0 < Int32(mode.outputs.count * 2) })
   }
@@ -414,8 +414,8 @@ struct LivePatch: View {
   var body: some View {
     let map = $d.config.matrixOut
     let n = map.wrappedValue.width
-    if d.mode == .standard || d.config.field.pairs > 0 || d.config.patch.insert {
-      Text("Choose Banana or Potato and turn off Surround and the external insert first.")
+    if d.mode == .core || d.config.field.pairs > 0 || d.config.patch.insert {
+      Text("Choose Plus or Pro and turn off Surround and the external insert first.")
     } else {
       Picker("Hardware channels", selection: map.width) {
         Text("Off").tag(0)

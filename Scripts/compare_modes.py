@@ -24,5 +24,5 @@ with tempfile.TemporaryDirectory() as tmp:
     row=subprocess.check_output([str(d/str(tag)),str(m)],cwd=d,text=True)
     vals[tag].append(float(row.split('median ')[1].split()[0]))
   a,b=[statistics.median(x) for x in vals.values()]
-  print(['Standard','Banana','Potato'][m], 'fixed',round(a,2),'selectable',round(b,2),'delta %',round(100*(b/a-1),2),flush=True)
+  print(['Core','Plus','Pro'][m], 'fixed',round(a,2),'selectable',round(b,2),'delta %',round(100*(b/a-1),2),flush=True)
   print(vals,flush=True)

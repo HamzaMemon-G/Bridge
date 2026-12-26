@@ -176,7 +176,24 @@ const INIT: State = State {
 };
 // Owned exclusively by strip 3's Core Audio callback until all devices stop.
 static mut STATE: State = INIT;
-fn fx<const INPUT: bool>(i: usize, s: &mut Filter, buf: &mut [F], solo: bool) -> f32 {
+// One snapshot and one coefficient pair for all strips and buses in a block.
+#[derive(Clone, Copy)]
+struct Tone {
+    rate: f32,
+    low: f32,
+    broad: f32,
+}
+impl Tone {
+    fn current() -> Self {
+        let rate = RATE.load(Relaxed) as f32;
+        Self {
+            rate,
+            low: 1. - (-1256. / rate).exp(),
+            broad: 1. - (-25132. / rate).exp(),
+        }
+    }
+}
+fn fx<const INPUT: bool>(i: usize, s: &mut Filter, buf: &mut [F], solo: bool, tone: Tone) -> f32 {
     let p = &PARAM[i];
     let flags = p[7].load(Relaxed);
     let [g, pan, l, m, h, gate, comp] = std::array::from_fn(|j| f32::from_bits(p[j].load(Relaxed)));
@@ -187,10 +204,8 @@ fn fx<const INPUT: bool>(i: usize, s: &mut Filter, buf: &mut [F], solo: bool) ->
     };
     let mut peaks = Z;
     let ceiling = studio::ceiling(i);
-    studio::before(i, &mut s.rack, buf, RATE.load(Relaxed) as f32);
-    let rate = RATE.load(Relaxed) as f32;
-    let a = 1. - (-1256. / rate).exp();
-    let b = 1. - (-25132. / rate).exp();
+    let (rate, a, b) = (tone.rate, tone.low, tone.broad);
+    studio::before(i, &mut s.rack, buf, rate);
     // Common transparent strip. Keep the detector and tone histories current
     // so engaging dynamics or changing tone mid-stream has no cold start.
     if s.reduce == 1.
@@ -301,6 +316,7 @@ fn mix(state: &mut State, playback: &[F]) {
 fn mix_for<const M: u32, const B: usize>(state: &mut State, playback: &[F]) {
     let n = playback.len();
     let m = M;
+    let tone = Tone::current();
     // Main owns this storage. Clear only the samples rendered this tick.
     let buses: &mut [[F; 512]; B] = (&mut state.scratch[..B]).try_into().unwrap();
     for bus in buses.iter_mut() {
@@ -361,7 +377,7 @@ fn mix_for<const M: u32, const B: usize>(state: &mut State, playback: &[F]) {
             studio::record(i, if patch && i == 3 { playback } else { buf });
         }
         mastering::insert(i, buf);
-        state.fx[i].run(i, buf, RATE.load(Relaxed) as f32);
+        state.fx[i].run(i, buf, tone.rate);
         state.ducker[i].run(i, &previous, buf);
         let modes = routing::modes(i);
         let mask = PARAM[i][8].load(Acquire) & !BLOCK[i].load(Relaxed);
@@ -388,7 +404,7 @@ fn mix_for<const M: u32, const B: usize>(state: &mut State, playback: &[F]) {
         if send && state.space.pre(i) {
             state.space.send(i, buf);
         }
-        state.levels[i] = fx::<true>(i, &mut state.filters[i], buf, solo);
+        state.levels[i] = fx::<true>(i, &mut state.filters[i], buf, solo, tone);
         if send && !state.space.pre(i) {
             state.space.send(i, buf);
         }
@@ -420,7 +436,7 @@ fn mix_for<const M: u32, const B: usize>(state: &mut State, playback: &[F]) {
         mastering::insert(i, &mut bus[..n]);
         state.ducker[i].run(i, &state.levels, &mut bus[..n]);
         state.bands[i].process(i, &mut bus[..n]);
-        fx::<false>(i, &mut state.filters[i], &mut bus[..n], false);
+        fx::<false>(i, &mut state.filters[i], &mut bus[..n], false, tone);
         studio::delay(i, &mut state.filters[i].rack, &mut bus[..n]);
         state.masters[i].run(
             i,
@@ -428,7 +444,7 @@ fn mix_for<const M: u32, const B: usize>(state: &mut State, playback: &[F]) {
             if slot < pairs { group_gain } else { 1. },
             pairs > 0 && i == 6,
             PARAM[i][7].load(Relaxed) & 1 != 0,
-            RATE.load(Relaxed) as f32,
+            tone.rate,
         );
         let mut peaks = Z;
         for f in &bus[..n] {
@@ -865,6 +881,50 @@ mod tests {
             assert_eq!(x[0], expect)
         }
         set(13, 0, 0);
+        unsafe { finish() }
+        layout::layout(1);
+        // A profile change must never replay stale headset samples or reset
+        // another output. No adaptive playback reserve is introduced.
+        unsafe { devices::device_clock(5, 48000., 44100., 256) }
+        for hz in [16000., 44100.] {
+            Q[5].push(1024, |_| [1.; 2]);
+            Q[6].push(256, |_| [0.5; 2]);
+            unsafe { devices::prepare_headset(48000., hz, 256) }
+            assert_eq!(Q[5].len(), 1024);
+            // Fresh audio written while HAL negotiates is playable immediately.
+            Q[5].push(1280, |_| [0.25, -0.25]);
+            devices::activate_headset();
+            assert_eq!(Q[5].len(), 1280);
+            let mut result = [Z; 256];
+            devices::pull(5, &Q[5], &mut result);
+            assert!((result[255][0] - 0.25).abs() < 0.0001);
+            assert!((result[255][1] + 0.25).abs() < 0.0001);
+            assert_eq!(devices::device_underruns(5), 0);
+            assert!(Q[5].len() <= 281);
+            Q[5].r.store(Q[5].w.load(Acquire), Release);
+            assert_eq!(Q[6].len(), 256);
+            assert_eq!(devices::reserve_added(5), 0);
+            assert!(Q[6].pop(&mut [Z; 256], 4096));
+        }
+        // Race the old reader against publication on either side of u32 wrap.
+        // At 48 kHz the cursor wraps in just under 25 hours of playback.
+        for (start, consumed) in [(u32::MAX - 63, 0), (u32::MAX - 191, 256)] {
+            Q[5].r.store(start, Relaxed);
+            Q[5].w.store(start, Relaxed);
+            Q[5].push(128, |_| [1.; 2]);
+            unsafe { devices::prepare_headset(48000., 16000., 256) }
+            Q[5].push(512, |i| [i as f32; 2]);
+            if consumed > 0 {
+                assert!(Q[5].pop(&mut [Z; 256], 4096));
+            }
+            devices::activate_headset();
+            let played = consumed.max(128) - 128;
+            assert_eq!(Q[5].len(), 512 - played);
+            let mut sample = [Z];
+            assert!(Q[5].pop(&mut sample, 4096));
+            assert_eq!(sample[0], [played as f32; 2]);
+            assert_eq!(devices::reserve_added(5), 0);
+        }
         unsafe { finish() }
         layout::layout(1);
         // A producer commit between pair reads must not change this cycle.

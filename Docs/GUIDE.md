@@ -1,22 +1,40 @@
 # Bridge mixer guide
 
-A native Apple silicon mixer with SwiftUI, a Rust audio engine, a C Core Audio adapter and six BlackHole-derived loopbacks. Independent software, unaffiliated with VB-Audio. The modes describe mixer layouts. This preview does not implement every Voicemeeter feature.
+A native Apple silicon mixer with SwiftUI, a Rust audio engine, a C Core Audio adapter and six BlackHole-derived loopbacks. Independent software, unaffiliated with VB-Audio. Core, Plus and Pro are included in the same app.
+
+## Capture one app
+
+Direct capture requires macOS 14.2 or later. On 14.0 and 14.1 use the virtual playback devices instead.
+
+1. Start unprotected playback in the source app. Stop Bridge and choose **Rescan apps and devices** in the Main source menu.
+2. Select **App · [name]** on Main. For a second app use a free hardware input strip. Select each app once. Match the Main rate to the source.
+3. Choose headphones under A1. Switching sources clears sends, so enable A in Core or A1 in Plus and Pro. Start at low volume. Capture mutes the original playback path while active. Avoid feeding the mix back to the source.
+4. Allow system audio recording when macOS asks. If a route stays silent, check Privacy & Security and relaunch Bridge. Unsigned updates can prompt again. A hardware microphone or installed virtual inputs may also require Microphone access. With an app on Main, its menu can skip unused Aux and Extra inputs.
+5. Check the strip and output meters. Stop to restore normal playback. Virtual microphones still require the optional drivers.
+
+Chrome and Safari were tested on macOS 26. Capture is browser-wide, including tabs and profiles. Helpers that cannot be attributed safely may be missing. Shared WebKit audio services are excluded from Safari matching. Protected content may remain silent.
+
+## Menu bar and recovery
+
+Click the Bridge icon, choose Inputs or Outputs, then use the speaker buttons and gain sliders. Mute all outputs leaves each output muted until you restore it. **Keep mixing when closed** allows background operation after closing the console.
+
+Enable Device recovery before starting. If Main stops advancing for a second, Bridge can restart the graph once. Ten seconds of progress rearm the retry. Recording and file playback suppress automatic clock-stall restarts. During a device loss, recording and file playback stop. A dedicated Bluetooth A1 can change between stereo and call mode in place. Short interruptions remain possible.
 
 ## Choose a mode
 
-Use the segmented control under the toolbar. Stop before switching. Stopping ends file playback, recording, all network streams and all device I/O. The selection persists. Each mode remembers its mixer, devices, network endpoints, scenes and shortcut assignments. Reconnect MIDI after switching. Appearance and background behavior are shared. Existing Banana settings migrate automatically. Legacy settings are separate.
+Use the segmented control under the toolbar. Stop before switching. Stopping ends file playback, recording, all network streams and all device I/O. The selection persists. Each mode remembers its mixer, devices, network endpoints, scenes and shortcut assignments. Reconnect MIDI after switching. Appearance and background behavior are shared. Existing Plus settings migrate automatically. Legacy settings are separate.
 
 | Mode | Sources | Independent buses | Recommended use |
 |---|---|---|---|
-| Standard | 2 hardware or network + Main | A feeds A1 and A2 together. B feeds Mix. | Simple monitoring or a single outgoing mix |
-| Banana | 3 hardware or network + Main and Aux | A1–A3, B1–B2 | Independent monitor and recording mixes |
-| Potato | 5 hardware or network + Main, Aux and Extra | A1–A5, B1–B3 | Streaming, separate call and music feeds, multiple computers |
+| Core | 2 hardware or network + Main | A feeds A1 and A2 together. B feeds Mix. | Simple monitoring or a single outgoing mix |
+| Plus | 3 hardware or network + Main and Aux | A1–A3, B1–B2 | Independent monitor and recording mixes |
+| Pro | 5 hardware or network + Main, Aux and Extra | A1–A5, B1–B3 | Streaming, separate call and music feeds, multiple computers |
 
 ## First setup
 
 Run `bash Scripts/package.sh` from the repository root. Review `target/Bridge.pkg` in macOS Installer. Quit Bridge before updating. If another app already occupies /Applications/Bridge.app, preserve it in a separate location first. The installer targets the startup disk and does not change audio defaults, preferences or network settings.
 
-For an app-only update, deselect **Six virtual audio devices**. If installing drivers, close audio applications, keep both components selected, authorize the installation and restart the Mac. Driver-only builds are available via `bash Drivers/build.sh` at `target/BridgeDevices.pkg`. The package is unsigned, with locally ad hoc signed drivers. It installs six system-wide virtual devices even if you only use Standard. No legacy drivers are included. Driver version 1.1 (package revision 6) updates all six loopbacks. Updating Bridge.app alone does not update an installed driver. The new driver tracks the continuous range of written frames, returns silence for missing audio and pre-touches the ring at startup. It avoids a full ring clear in the audio callback. Stop audio before replacing older drivers and restart after installation.
+For an app-only update, deselect **Six virtual audio devices**. If installing drivers, close audio applications, keep both components selected, authorize the installation and restart the Mac. Driver-only builds are available via `bash Drivers/build.sh` at `target/BridgeDevices.pkg`. The package is unsigned, with locally ad hoc signed drivers. It installs six system-wide virtual devices even if you only use Core. No legacy drivers are included. Driver version 1.1 (package revision 6) updates all six loopbacks. Updating Bridge.app alone does not update an installed driver. The new driver tracks the continuous range of written frames, returns silence for missing audio and pre-touches the ring at startup. It avoids a full ring clear in the audio callback. Stop audio before replacing older drivers and restart after installation.
 
 Select a playback destination in your audio app and use a recording source in your call or recording software. Each loopback appears in both menus. Use the correct direction to avoid feedback.
 
@@ -26,7 +44,7 @@ Select a playback destination in your audio app and use a recording source in yo
 | Bridge Aux 2ch → Aux | Bridge Voice 2ch ← B2 |
 | Bridge Extra 2ch → Extra | Bridge Stream 2ch ← B3 |
 
-Start with low volume and headphones. Choose a hardware output under A1 and route Main to A or A1 for local sound. Choose distinct channels per port and direction. Bridge remembers Core Audio UIDs. When names collide, select the entry with the desired UID. Changing an input source clears its routes. Re-enable only the sends you want. Allow microphone access when starting and local network access for VBAN. Hardware rate changes or disconnects stop the engine. Reconnect and start again, or enable Device recovery in VBAN before starting. Recovery checks every two seconds for the original UIDs, then attempts to restart audio and VBAN once. Stop cancels the wait. Recording and file playback stay stopped.
+Start with low volume and headphones. Choose a hardware output under A1 and route Main to A or A1 for local sound. Choose distinct channels per port and direction. Bridge remembers Core Audio UIDs. When names collide, select the entry with the desired UID. Changing an input source clears its routes. Re-enable only the sends you want. Allow microphone access when starting and local network access for VBAN. Hardware rate changes or disconnects stop the engine. Reconnect and start again, or enable Device recovery in VBAN before starting. Recovery checks for the original UIDs every 125 ms for the first second and once a second thereafter. It requires two stable scans before restarting audio and VBAN. Stop cancels the wait. Recording and file playback stay stopped.
 
 ## Two-way VBAN
 
@@ -51,7 +69,7 @@ Use **Channels** to match the format and sample rate. At matching rates the mixe
 
 Stop the mixer and select your interface on each hardware strip or output. In VBAN → Hardware choose left and right independently. Nonadjacent and swapped channels work. Selecting Mono on the right duplicates the left input or sends the average of both output sides to the left channel. For example, select one four-output interface on A1 and A2 and assign 1–2 and 3–4 respectively. Inputs and outputs can share an interface. Legacy pairs are preserved. Changing an input assignment clears its routes, send maps and shared FX sends. Changing an insert endpoint disables the insert. Virtual and VBAN buses remain stereo.
 
-The optional external insert reserves hardware A2 as a unity-gain pre-fader send of Virtual Main, and Stereo 2 as the return. Connect A2 to your processor input and the processor output to Stereo 2. Disable direct monitoring between those ports. Use line-level hardware and turn down external monitoring before enabling. A2 stops playing its normal bus or Standard mirror. The A2 software bus can still feed its own recording and network outputs. Main mute silences the send and return. A2 mute also gates the insert in Banana and Potato. Stereo 2 mute gates the return. Without return audio, Main is silent. Raw recordings of Main and Stereo 2 capture the dry source and return separately. This insert adds the physical round trip and device buffering. To bypass, stop and turn off the insert.
+The optional external insert reserves hardware A2 as a unity-gain pre-fader send of Virtual Main, and Stereo 2 as the return. Connect A2 to your processor input and the processor output to Stereo 2. Disable direct monitoring between those ports. Use line-level hardware and turn down external monitoring before enabling. A2 stops playing its normal bus or Core mirror. The A2 software bus can still feed its own recording and network outputs. Main mute silences the send and return. A2 mute also gates the insert in Plus and Pro. Stereo 2 mute gates the return. Without return audio, Main is silent. Raw recordings of Main and Stereo 2 capture the dry source and return separately. This insert adds the physical round trip and device buffering. To bypass, stop and turn off the insert.
 
 ## Network MIDI and automation
 
@@ -63,7 +81,7 @@ In Keys, Press once triggers on the first nonzero MIDI value until a release. On
 
 Open Matrix, select the output layer and set each source's level. The default is post-fader stereo. Pre taps after strip effects and ducking, before the channel EQ, dynamics, balance, fader and limiter. **Lowering an input fader does not silence Pre.** Mute and solo still apply. Bus processing and return protection remain active. Ø reverses both channels. Swap reverses stereo order, Left or Right duplicates one side, Mono averages the pair, Mono → L or R puts that average on only one side, and Invert R reverses right polarity. For a split stereo feed, put one source on Mono → L and another on Mono → R. Other enabled sends, returns and direct player audio still sum onto the bus. Scene saves include these settings.
 
-For the PC mic and Mac playback setup, choose Banana, open FX & Player → Ducking and select Virtual Main as the target and Stereo 1 as the key. Start at −32 dBFS threshold, 12 dB reduction, 12 ms attack and 350 ms release. Leave Stereo 1 → B1 locked. The key uses post-fader peak level only. An input responds to the preceding block and a master responds to the current one. No lookahead buffer is added. Muting or lowering the key releases the reduction. Choosing a master reduces its entire mix. Select Off to bypass.
+For the PC mic and Mac playback setup, choose Plus, open FX & Player → Ducking and select Virtual Main as the target and Stereo 1 as the key. Start at −32 dBFS threshold, 12 dB reduction, 12 ms attack and 350 ms release. Leave Stereo 1 → B1 locked. The key uses post-fader peak level only. An input responds to the preceding block and a master responds to the current one. No lookahead buffer is added. Muting or lowering the key releases the reduction. Choosing a master reduces its entire mix. Select Off to bypass.
 
 ## Buses
 
@@ -71,7 +89,7 @@ All three sections default to off. Leave them off for basic stereo routing. The 
 
 ### Surround
 
-Stop the engine. In Banana choose 5.1, or in Potato choose 5.1 or 7.1. Keep the external insert off because it reserves A2. In Hardware Out select one multichannel interface for all pairs and use VBAN → Hardware patch to choose non-overlapping channels. Confirm the channel order on the interface before monitoring at low volume.
+Stop the engine. In Plus choose 5.1, or in Pro choose 5.1 or 7.1. Keep the external insert off because it reserves A2. In Hardware Out select one multichannel interface for all pairs and use VBAN → Hardware patch to choose non-overlapping channels. Confirm the channel order on the interface before monitoring at low volume.
 
 | Pair | Signal | Typical channels |
 |---|---|---|
@@ -88,7 +106,7 @@ When all pairs use distinct stereo channels of the same physical interface, Brid
 
 ### Live composite playback
 
-In Banana or Potato, stop the mixer, disable Surround and the external insert, then open **Buses → Composite**. Choose two, four or six channels in Banana, or up to eight in Potato. Assign A1 onward to the same physical interface and select distinct left/right channels under Hardware patch. A four-channel patch uses A1 and A2. The engine checks the interface and pair assignments at start.
+In Plus or Pro, stop the mixer, disable Surround and the external insert, then open **Buses → Composite**. Choose two, four or six channels in Plus, or up to eight in Pro. Assign A1 onward to the same physical interface and select distinct left/right channels under Hardware patch. A four-channel patch uses A1 and A2. The engine checks the interface and pair assignments at start.
 
 Each hardware lane can take either side of any processed bus or silence. For example, use B1 L/R on A1 and B2 L/R on A2. Duplicate lanes are allowed. Changes to sources take effect as a group at the next render block, followed by the normal output delay. Begin with monitoring levels low. Switching sources is immediate and can click.
 
@@ -133,10 +151,10 @@ Player actions now include Play, Previous, Next, Restart and Toggle playlist loo
 
 ## Mixer scripts
 
-In Keys choose a shortcut, select Mixer script as an action and choose Write script. Save validates without running. Run applies the macro. The editor lists zero-based strip and bus numbers in display order for the active mode. Scripts are stored in that mode's shortcut settings. The following Banana example lowers Main when Stereo 1 is active and sets its B1 send.
+In Keys choose a shortcut, select Mixer script as an action and choose Write script. Save validates without running. Run applies the macro. The editor lists zero-based strip and bus numbers in display order for the active mode. Scripts are stored in that mode's shortcut settings. The following Plus example lowers Main when Stereo 1 is active and sets its B1 send.
 
 ```
-# Banana only
+# Plus only
 Strip[3].Duck = 0
 Strip[3].Threshold = -32
 Strip[3].Depth = 12
@@ -174,19 +192,19 @@ Numeric properties also accept relative changes such as `Bus[0].Gain -= 2` or `S
 | Surround | Gain −60…0 dB and Mute when a group is enabled |
 | Strip[n] or Bus[n] | Gain −60…12 dB, Pan −1…1, Mute, Mono, Comp and Gate 0…10 |
 | Either target | Duck = strip number or off, Threshold −80…0 dBFS, Depth 0…48 dB, Attack 1…500 ms, Release 10…3000 ms |
-| Strip[n] | Solo and active bus names such as A1 and B1. Use A or B in Standard. |
+| Strip[n] | Solo and active bus names such as A1 and B1. Use A or B in Core. |
 | Bus[n] | Multiband |
 | Strip[n].A1 and other sends | Level −60…12 dB, Pre, Flip, Map = stereo, swap, left, right, mono, mono-l, mono-r, invert-r, side, mid-side or center-sub |
 
 ## Mixer controls
 
-- Matrix (Command-R) gives an overview of every route. Click a cell to toggle the send. Select a mix layer for independent send levels, taps and channel maps. Scroll horizontally to reach the full Potato console on small screens.
+- Matrix (Command-R) gives an overview of every route. Click a cell to toggle the send. Select a mix layer for independent send levels, taps and channel maps. Scroll horizontally to reach the full Pro console on small screens.
 - Studio (Command-E) or a strip name opens labels, colors, six EQ filters per side (bell, low/high shelf, low/high pass, notch and band pass), balance, width, trim, sample ceiling, channel modes and copy/paste. Split L/R enables independent filters. Link sides copies the displayed side to both. Each bus has separate L/R alignment delay. Input effects include echo, room, de-essing and high-pass filtering. Voice pad adjusts tone, compressor timing and threshold, noise-floor attenuation and pitch. Double-click knobs to reset. The simple pitch shifter can add up to roughly 32 ms of delay and can color complex material.
 - Scenes (Command-K) saves the mix. Export current writes JSON for this mode. Import adds a scene after validation without recalling it. Presets exclude device connections, IPs, VBAN stream settings and MIDI bindings. Custom channel labels are included. Check all sends before recalling.
 - Keys opens four banks of eight macros per mode. Existing assignments load in Bank 1. The other banks start empty. Use 1–8 with ⌘, ⇧⌘, ⌥⌘ or ⇧⌥⌘ while the mixer has focus. All banks stay available regardless of which one you edit.
 - Choose a shortcut, name it and select its first action. Add up to 16 total steps. Use the arrows to reorder and Run to test on the current mix. A scene replaces earlier channel changes, so place overrides after Recall scene. Protected routes are skipped. Use Mute and Unmute for predictable results on repeated presses.
 - Connect MIDI and click Learn to assign the next note or controller to the selected macro. Fader and Pan follow MIDI values and reset to neutral from the keyboard. Use momentary buttons for toggles. A continuous controller triggers each discrete step on every nonzero value.
-- REC records one stereo float WAV or aligned WAVs for inputs, buses or both. **Raw inputs are captured before processing, mute and solo, including muted microphones.** Choose buses only to respect mixer mutes. Recording stops on a write error, low space or the file size guard. At 48 kHz allow about 1.38 GB per bus per hour, up to 22.12 GB/hour for 16. Open the player to select multiple files, seek, pause, skip or repeat the playlist. By default playback feeds Aux in Banana and Potato, Main in Standard, and accepts matching-rate mono or stereo files. Check the destination before playing.
+- REC records one stereo float WAV or aligned WAVs for inputs, buses or both. **Raw inputs are captured before processing, mute and solo, including muted microphones.** Choose buses only to respect mixer mutes. Recording stops on a write error, low space or the file size guard. At 48 kHz allow about 1.38 GB per bus per hour, up to 22.12 GB/hour for 16. Open the player to select multiple files, seek, pause, skip or repeat the playlist. By default playback feeds Aux in Plus and Pro, Main in Core, and accepts matching-rate mono or stereo files. Check the destination before playing.
 - The palette menu offers four appearances, mute-all and background mixing. When background mixing is enabled, closing a running window leaves audio, recording and MIDI active. Use the waveform menu-bar control to reopen or stop.
 
 ## FX & Player
@@ -231,14 +249,14 @@ The offline `bash Scripts/paced.sh 256` test runs the original two cases and a t
 
 ## Build, tests and removal
 
-Use Xcode and stable Rust. Run bash Scripts/build.sh for target/Bridge.app and bash Drivers/build.sh for target/BridgeDevices.pkg. Run bash Scripts/test.sh to rebuild and execute synthetic tests and benchmarks. DriverBench.c compares ordinary reads with missing-block reads directly against the driver source. Run bash Scripts/stress.sh for 112,500 consecutive Potato EQ blocks. Run bash Scripts/paced.sh separately to measure scheduled wakeups and mixing with a macOS activity hint off and on. That comparison is confined to the test harness. See [Comparison.md](Comparison.md) for results, caveats and references.
+Use Xcode and stable Rust. Run bash Scripts/build.sh for target/Bridge.app and bash Drivers/build.sh for target/BridgeDevices.pkg. Run bash Scripts/test.sh to rebuild and execute synthetic tests and benchmarks. DriverBench.c compares ordinary reads with missing-block reads directly against the driver source. Run bash Scripts/stress.sh for 112,500 consecutive Pro EQ blocks. Run bash Scripts/paced.sh separately to measure scheduled wakeups and mixing with a macOS activity hint off and on. That comparison is confined to the test harness. See [Comparison.md](Comparison.md) for results, caveats and references.
 
 ### Uninstall Bridge
 
 1. Extract `Bridge-Setup.zip` from your local build. Open **Uninstall Bridge** from that folder. You can rebuild the folder with `bash Scripts/package.sh` without installing anything.
 2. Quit Bridge. For driver removal, switch macOS and your apps to other inputs and outputs, then close audio apps. Check whether other users need the devices.
 3. The mixer is selected when found in Applications. Virtual drivers are off by default. Select either component or both. Click **Review** and check the exact paths. **Cancel** leaves everything in place.
-4. Choose **Remove** and authorize permanent deletion. Restart after driver removal. App-only removal needs no restart.
+4. For mixer-only removal, choose **Remove Mixer**. If removing drivers, type **REMOVE** in the review window and click the button naming the selected components. Approve the administrator prompt. Restart after driver removal. App-only removal needs no restart.
 
 The utility checks bundle identifiers, skips unrelated installations and refuses redirected paths. It leaves personal settings, legacy devices and app copies outside /Applications alone. For a portable build, quit the app and move that copy to Trash manually. Removal runs in sequence. If an error interrupts it, review remaining items before retrying. Reinstall from Bridge.pkg to restore components.
 

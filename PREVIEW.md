@@ -1,4 +1,4 @@
-# Bridge 1.0.0 · Unsigned Developer Preview 1
+# Bridge 1.0.0 · Unsigned Developer Preview 2
 
 Bridge mixes Mac audio and exchanges VBAN streams with a compatible peer.
 This preview targets Apple silicon on macOS 14 or later. Testing so far has
@@ -16,7 +16,7 @@ Choose one download to start.
 - **Source code (zip)** contains the source, build scripts and tests. To review
   and build locally, extract it, open Terminal in the extracted folder and run
   `bash Scripts/build.sh` with Xcode, Python 3 and stable Rust installed.
-- **Bridge-Mac.zip** contains the mixer alone. Explore the console without
+- **Bridge-Mac.zip** contains the mixer alone. On macOS 14.2 or later, capture individual apps without
   installing system-wide drivers. The virtual microphone and playback devices
   need compatible drivers already installed.
 - **Bridge-Setup.zip** includes Bridge.pkg and Uninstall Bridge.app. Keep this
@@ -39,15 +39,18 @@ from a trusted source. A matching checksum alone cannot identify the publisher.
    Keep received audio out of the bus sent back to its source. VBAN is
    unencrypted. Use a trusted private network.
 
+## Direct capture on macOS 14.2 or later
+
+Play audio in the source app. Select it on Main while stopped, then enable A or A1 again. The tap silences the original output while active. Allow system audio recording when prompted. Check Privacy & Security and relaunch if an unsigned update loses access. Stop Bridge to restore playback. Browser capture can include multiple tabs and profiles.
+
 ## Removal and feedback
 
 Switch macOS and your apps away from Bridge devices and quit Bridge.
 Open Uninstall Bridge.app, review the paths and authorize only the components
-you want removed. Driver removal is optional and requires a restart. Settings
+you want removed. Drivers are off by default. Removing them requires typing REMOVE and restarting your Mac. Settings
 are retained. Move a portable copy outside Applications to Trash manually.
 
-The three layouts have different channel counts. Feature parity with
-Voicemeeter is incomplete. Test with your devices before relying on Bridge
+The three layouts have different channel counts. Test with your devices before relying on Bridge
 for live work. For dropouts, record the build, macOS, layout, rate, frame
 size, reserve, duration and packet counters. Remove addresses, personal audio
 and device identifiers before sharing. For security issues, email

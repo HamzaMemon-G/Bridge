@@ -12,7 +12,7 @@ struct Duck: Codable, Equatable {
   var key = -1
   var threshold = -32.0, depth = 12.0, attack = 12.0, release = 350.0
   var valid: Bool {
-    (key == -1 || Mode.potato.inputs.contains(key)) && (-80...0).contains(threshold)
+    (key == -1 || Mode.pro.inputs.contains(key)) && (-80...0).contains(threshold)
       && (0...48).contains(depth) && (1...500).contains(attack) && (10...3000).contains(release)
   }
 }

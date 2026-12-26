@@ -2,6 +2,9 @@
 #include <assert.h>
 #include <stdio.h>
 void device_clock(uintptr_t i,double a,double b,uintptr_t n){}
+static int changes;
+void prepare_headset(double a,double b,uintptr_t n){}
+void activate_headset(void){changes++;}
 void sync_pairs(unsigned n){}
 void sync_snapshot(void){}
 static unsigned calls;
@@ -13,6 +16,62 @@ void process(size_t i,const float*x,const float*r,size_t c,float*y,float*s,size_
  }
 }
 int main(void){
+ float buffer[8]={0};
+ AudioBufferList out={1,{{1,sizeof buffer,buffer}}};
+ atomic_store(&pendingWidth,2);
+ assert(!applyHeadsetFormat(&out));
+ assert(!applyHeadsetFormat(NULL));
+ AudioBufferList *pair=calloc(1,sizeof(AudioBufferList)+sizeof(AudioBuffer));
+ assert(pair);
+ pair->mNumberBuffers=2;
+ pair->mBuffers[0]=(AudioBuffer){1,16,buffer};
+ pair->mBuffers[1]=(AudioBuffer){1,16,NULL};
+ assert(!applyHeadsetFormat(pair));
+ pair->mBuffers[1]=(AudioBuffer){1,12,buffer+4};
+ assert(!applyHeadsetFormat(pair));
+ out.mBuffers[0]=(AudioBuffer){2,0,buffer};
+ assert(!applyHeadsetFormat(&out));
+ out.mBuffers[0]=(AudioBuffer){2,12,buffer};
+ assert(!applyHeadsetFormat(&out));
+ out.mBuffers[0]=(AudioBuffer){3,sizeof buffer,buffer};
+ assert(!applyHeadsetFormat(&out));
+ assert(!changes&&atomic_load(&pendingWidth)==2);
+ out.mBuffers[0].mNumberChannels=2;
+ applyHeadsetFormat(&out);applyHeadsetFormat(&out);
+ assert(changes==1&&rightChannel[5]==1&&!atomic_load(&pendingWidth));
+ atomic_store(&pendingWidth,1);
+ assert(!applyHeadsetFormat(pair));
+ out.mBuffers[0].mNumberChannels=1;
+ applyHeadsetFormat(&out);
+ assert(changes==2&&rightChannel[5]==-1);
+ atomic_store(&pendingWidth,2);
+ pair->mBuffers[1].mDataByteSize=16;
+ assert(applyHeadsetFormat(pair)&&applyHeadsetFormat(pair));
+ assert(changes==3&&rightChannel[5]==1&&!atomic_load(&pendingWidth));
+ free(pair);
+ // Simulate a result arriving after the caller switched devices.
+ active[5]=42;leaders[5]=5;counts[5]=1;handles[5]=io;
+ uint64_t stereo=((uint64_t)2<<32)|44100;
+ assert(refreshHeadset(41,stereo,48000,256)==-1);
+ assert(refreshHeadset(42,0,48000,256)==-1);
+ assert(refreshHeadset(42,((uint64_t)3<<32)|48000,48000,256)==-1);
+ assert(!atomic_load(&pendingWidth));
+ assert(refreshHeadset(42,stereo,48000,256)==1);
+ assert(refreshHeadset(42,stereo,48000,256)==0);
+ out.mBuffers[0].mNumberChannels=2;
+ assert(applyHeadsetFormat(&out)&&changes==4);
+ assert(refreshHeadset(42,stereo,48000,256)==0);
+ handles[5]=NULL;active[5]=0;counts[5]=0;
+ puts("PASS • A1 rejects stale device results and coalesces duplicate profile changes");
+ puts("PASS • A1 rejects incomplete transitions and switches once on planar, stereo and mono callbacks");
+ assert(bridgeLoopback("Bridge2Main2ch_UID"));
+ assert(!bridgeLoopback("Bridge2Unknown2ch_UID"));
+ assert(!bridgeLoopback("BridgeCapture-test"));
+ assert(bindTap(0)==-1);
+ assert(bindTap(42)==0&&privateTap[0]&&bindTap(42)==0&&count==1);
+ assert(bindTap(43)==1&&count==2);
+ count=128;assert(bindTap(44)==-1);count=0;
+ puts("PASS • private tap binding, duplicate registration and capacity");
  used=4;order[0]=5;order[1]=3;order[2]=1;order[3]=8;
  leaders[5]=leaders[3]=leaders[1]=5;leaders[8]=8;
  planTransfers();

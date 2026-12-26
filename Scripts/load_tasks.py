@@ -1,6 +1,7 @@
 """Optional, bounded local workload for the 256-frame HAL probe."""
 import concurrent.futures
 import contextlib
+import fcntl
 import json
 import math
 from pathlib import Path
@@ -13,6 +14,20 @@ import wave
 
 @contextlib.contextmanager
 def load():
+    # Two simultaneous test suites would silently double the competing work.
+    root = Path("target")
+    root.mkdir(exist_ok=True)
+    with (root / "bridge-workload.lock").open("a") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            raise RuntimeError("Another Bridge workload is active in this checkout") from None
+        with _workload():
+            yield
+
+
+@contextlib.contextmanager
+def _workload():
     with tempfile.TemporaryDirectory(prefix="bridge-load-") as tmp:
         root = Path(tmp)
         wav, aac = root / "input.wav", root / "encoded.m4a"

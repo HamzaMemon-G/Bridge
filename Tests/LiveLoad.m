@@ -80,7 +80,7 @@ int main(int argc,char**argv){@autoreleasepool{
  UInt32 old=endpoints[0].previous;
  signal(SIGINT,interrupted);signal(SIGTERM,interrupted);signal(SIGHUP,interrupted);
  int flat=enabled("BRIDGE_TEST_FLAT");
- printf("Potato %s, 256 frames, 48 kHz, zero reserve\n",flat?"flat":"EQ");
+ printf("Pro %s, 256 frames, 48 kHz, zero reserve\n",flat?"flat":"EQ");
  layout(2);output_reserve(0);adaptive_reserve(0);
  for(int j=0;j<512;j++)tone[j]=.025f*sinf(j*.1f);
  for(int i=0;i<16;i++){

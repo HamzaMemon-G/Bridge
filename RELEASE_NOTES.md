@@ -1,23 +1,33 @@
-# Bridge 1.0.0 · Unsigned Developer Preview 1
+# Bridge 1.0.0 · Unsigned Developer Preview 2
 
-**Apple silicon · macOS 14 or later · Build 5 · `v1.0.0-preview`**
+**Apple silicon · macOS 14+ · Build 6 · Direct app capture requires macOS 14.2+**
 
-**[Download Bridge for Mac](https://github.com/HamzaMemon-G/Bridge/releases/download/v1.0.0-preview/Bridge-Setup.zip)**
+Bridge can now mix individual applications without installing virtual audio devices. Start with the portable app to try it. The optional drivers provide system-wide playback and virtual microphone endpoints.
 
-Bridge is an open-source macOS mixer for hardware inputs, application audio and VBAN network streams. This preview includes three mixer layouts, audio processing, recording and automation.
+## New in this preview
 
-## What to try
+Core (3 inputs, 2 buses), Plus (5 inputs, 5 buses) and Pro (8 inputs, 8 buses) share one engine. Existing layout preferences, scenes and shortcut banks retain their original storage keys.
 
-- Switch between Standard, Banana and Potato while stopped. Each layout remembers its routing.
-- Separate app playback from a microphone return with six optional virtual devices.
-- Shape a mix with EQ, dynamics and Audio Units. Test scene recall, shortcut banks, MIDI control and multitrack recording.
+- Route an app to Main or a free hardware strip. Browser audio is grouped across tabs and profiles. Bridge can update a process tap in place when a helper changes.
+- Control gains, mute inputs or outputs and start or stop the mixer from the menu bar.
+- Enable device recovery to restart a stalled Main clock. A dedicated Bluetooth A1 can switch between playback and call profiles without reopening the entire mixer.
+- Retry after restoring microphone access. Direct capture and microphone permissions are separate. Unsigned updates may require a new grant and relaunch.
+- Reduce idle work with event-driven source discovery and shared metering. Quiet audio can take a shorter path through the true-peak limiter while keeping the same delay and gain history.
+
+## Mixer showcase
+
+[Core](Docs/Showcase/Core.png) · [Plus](Docs/Showcase/Plus.png) · [Pro](Docs/Showcase/Pro.png)
+
+## Try a browser route
+
+Play unprotected audio, select Core and choose the browser on Main. Select headphones on A1 and enable A on Main. Start quietly and allow system audio recording. Selecting a source clears sends. Stop Bridge to restore normal playback.
 
 ## Pick a download
 
 | File | Contents |
 | --- | --- |
 | `Bridge-Setup.zip` | Mixer installer, optional system-wide drivers and standalone uninstaller |
-| `Bridge-Mac.zip` | Portable mixer for exploring the UI or using existing devices |
+| `Bridge-Mac.zip` | Portable mixer with direct app capture on macOS 14.2+ |
 | `SHA256.txt` | Checksums for both Mac downloads |
 | Source code (zip or tar.gz) | Complete corresponding source from the release tag |
 
@@ -25,14 +35,15 @@ The installer has no Developer ID signature. Executables are ad hoc signed. Appl
 
 ## Installation and updates
 
-Quit earlier builds and start at low volume. For first-time virtual routing, install the devices and restart. If your Bridge devices already work, deselect them for a mixer-only update. Existing device identifiers and preference storage are retained. Keep Uninstall Bridge.app for removal. Removing drivers affects all users and requires a restart.
+Quit earlier builds and start at low volume. For first-time virtual routing, install the devices and restart. If your Bridge devices already work, deselect them for a mixer-only update. Existing device identifiers and preference storage are retained. Keep Uninstall Bridge.app for removal. The default removes only the mixer. Removing drivers requires selecting them and typing `REMOVE`. Removing drivers affects all users and requires a restart.
 
 ## Test results and limitations
 
-- In two short local Potato tests at 48 kHz and 256 frames, 7,805 Main callbacks completed without overruns or added playback reserve. The peak render time was 0.133 ms. The tests used localhost and did not measure end-to-end latency over a home network.
-- Other offline runs have shown intermittent scheduling stalls. Test your own devices and plug-ins before relying on the mixer for live work.
-- On macOS 26.6.2, a clean Apple silicon VM passed installation, update, launch and full removal with earlier test builds. Core Audio recognized all six devices after restart and none after removal. The versioned preview has only been tested offline. Earlier macOS versions and a fresh physical Mac remain untested.
-- Intel Macs are unsupported. Voicemeeter feature parity is incomplete. Use unencrypted VBAN audio and MIDI only on trusted networks.
+- Chrome and Safari routed independently in local macOS 26 tests. Shared WebKit helpers, protected content and other OS versions can behave differently.
+- A generated tone returned about 1.4 seconds after forced device shutdown and about 1.8 seconds under load in an isolated test. Actual recovery varies. Bluetooth profile changes can interrupt sound.
+- The latest continuous stress run completed 607,500 blocks at 48 kHz and 256 frames without a missed deadline. Earlier runs recorded occasional elapsed-time misses. Test your own configuration before relying on it for live work.
+- Earlier builds passed setup and removal in a clean macOS VM. On an existing Apple silicon Mac running macOS 26, we tested a mixer-only upgrade from DP1, full removal with existing drivers, mixer-only removal and reinstallation. Mixer-only removal preserved all eight installed drivers and saved settings. After restarting, the installed mixer launched and all eight existing devices appeared at 48 kHz. All six revision 6 drivers loaded after an upgrade and restart. Two 20-second Core Audio probes at 256 frames had no render deadline misses. The local VBAN return path recorded six receive underruns. A separate DP2 engine probe exchanged audio with Voicemeeter on Windows in both directions. Receive underruns occurred on the test network even at higher buffer settings. Fresh DP2 installs and earlier macOS versions remain unverified.
+- Intel Macs are unsupported. Use unencrypted VBAN audio and MIDI only on trusted networks.
 
 ## Feedback and license
 

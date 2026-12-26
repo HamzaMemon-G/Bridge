@@ -10,3 +10,4 @@ Sources/App/Routing.swift
 Sources/App/Script.swift
 Sources/App/Pro.swift
 Sources/App/Editors.swift
+Sources/App/AppCapture.swift

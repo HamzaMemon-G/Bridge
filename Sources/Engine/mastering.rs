@@ -113,6 +113,29 @@ fn peak(h: &[F; 12]) -> f32 {
 impl Master {
     fn limit(&mut self, b: &mut [F], cap: f32, hz: f32) {
         self.active = true;
+        // Each FIR row has absolute coefficient sum below 1.9. Below
+        // half ceiling even the worst interpolation cannot trigger gain
+        // reduction. Keep the exact 12-frame delay and history in bulk.
+        let bound = cap * 0.5;
+        if self.gain == 1.
+            && self.hold == 0
+            && b.len() >= 12
+            && self
+                .history
+                .iter()
+                .chain(b.iter())
+                .all(|x| x[0].abs() < bound && x[1].abs() < bound)
+        {
+            let split = b.len() - 12;
+            let old = self.history;
+            self.history.copy_from_slice(&b[split..]);
+            b.copy_within(..split, 12);
+            b[..12].copy_from_slice(&old);
+            return;
+        }
+        self.limit_samples(b, cap, hz);
+    }
+    fn limit_samples(&mut self, b: &mut [F], cap: f32, hz: f32) {
         let release = 1. / (hz * 0.08);
         for x in b {
             let y = self.history[0];
@@ -174,4 +197,29 @@ fn intersample() {
     m.run(5, &mut b, 1., false, true, 48000.);
     assert_eq!(b, [Z; 256]);
     assert_eq!(m.history, [Z; 12]);
+}
+
+#[test]
+fn bulk_limit_matches_interpolator() {
+    for taps in FIR {
+        assert!(taps.iter().map(|x| x.abs()).sum::<f32>() < 1.9);
+    }
+    let mut fast = CLEAR;
+    let mut reference = CLEAR;
+    for n in [1, 12, 13, 23, 256, 512, 11, 128, 256] {
+        let mut block = [Z; 512];
+        for (i, x) in block[..n].iter_mut().enumerate() {
+            *x = [0.49 * (i as f32).sin(), -0.49 * (i as f32).cos()];
+        }
+        if n == 11 {
+            block[10][1] = 1.25;
+        }
+        let mut expected = block;
+        fast.limit(&mut block[..n], 1., 48000.);
+        reference.limit_samples(&mut expected[..n], 1., 48000.);
+        assert_eq!(block, expected);
+        assert_eq!(fast.history, reference.history);
+        assert_eq!(fast.gain, reference.gain);
+        assert_eq!(fast.hold, reference.hold);
+    }
 }

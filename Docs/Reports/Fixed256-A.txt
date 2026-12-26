@@ -1,5 +1,5 @@
     Finished `release` profile [optimized] target(s) in 0.00s
-Potato EQ, 256 frames at 48 kHz
+Pro EQ, 256 frames at 48 kHz
 Injected delay control
 Replay 0 startup blocks, 1 underruns, 2 silent blocks after startup, 0 extra frames at end
 Replay 1 startup blocks, 1 underruns, 1 silent blocks after startup, 256 extra frames at end

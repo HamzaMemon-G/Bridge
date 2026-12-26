@@ -51,6 +51,18 @@ func authorization(_ commands: String) -> NSAppleScript {
     NSAppleScript(source: shellSource(commands) + " with administrator privileges")!
 }
 
+// Derive both the paths and receipts from the same confirmed selection.
+func confirmedPlan(_ selection: [Component], confirmation: String) -> String? {
+    guard !selection.isEmpty else { return nil }
+    let removingDrivers = selection.contains { $0.id != mixer.id }
+    guard !removingDrivers || confirmation == "REMOVE" else { return nil }
+    var receipts = selection.contains { $0.id == mixer.id } ? ["local.audio.BridgeTwo.mixer"] : []
+    if removingDrivers && devices.allSatisfy({ item in
+        selection.contains { $0.id == item.id } || (try? FileManager.default.attributesOfItem(atPath: item.path)) == nil
+    }) { receipts.append("local.bridge2.devices") }
+    return plan(selection, receipts: receipts)
+}
+
 #if TEST_REMOVAL
 // Run only inside a private temporary directory. Never request authorization.
 let fs = FileManager.default
@@ -60,6 +72,18 @@ free(physical)
 try fs.createDirectory(at: root, withIntermediateDirectories: false)
 func exercise() throws {
     defer { try? fs.removeItem(at: root) }
+    let mixerPlan = confirmedPlan([mixer], confirmation: "")!
+    precondition(!mixerPlan.contains("/HAL/") && !mixerPlan.contains("local.bridge2.devices"))
+    precondition(confirmedPlan([], confirmation: "REMOVE") == nil)
+    for selection in [devices, [mixer] + devices, [devices[0]]] {
+        for input in ["", "remove", "REMOVE "] {
+            precondition(confirmedPlan(selection, confirmation: input) == nil)
+        }
+    }
+    let driverPlan = confirmedPlan(devices, confirmation: "REMOVE")!
+    precondition(driverPlan.contains("local.bridge2.devices") && !driverPlan.contains(mixer.path))
+    precondition(confirmedPlan([mixer] + devices, confirmation: "REMOVE")!.contains(mixer.path))
+    print("PASS • explicit driver confirmation and mixer-only receipt isolation")
     let items = ([mixer] + devices).map { Component(path: root.path + $0.path, id: $0.id) }
     func create(_ item: Component, _ id: String) throws {
         try fs.createDirectory(atPath: item.path + "/Contents", withIntermediateDirectories: true)
@@ -145,6 +169,7 @@ func uninstall() {
     app.isEnabled = hasMixer
     app.state = hasMixer ? .on : .off
     let audio = NSButton(checkboxWithTitle: "Virtual audio drivers (\(drivers.count) found) · restart required", target: nil, action: nil)
+    audio.state = .off
     audio.isEnabled = !drivers.isEmpty
     let stack = NSStackView(views: [app, audio])
     stack.orientation = .vertical
@@ -161,17 +186,31 @@ func uninstall() {
         return
     }
     let paths = selected.map(\.path).joined(separator: "\n")
-    guard alert("Permanently remove these items?", paths + "\n\nAdministrator approval is required.", ["Cancel", "Remove"]) == 1 else { return }
+    let review = NSAlert()
+    review.alertStyle = .warning
+    review.messageText = removeAudio ? "Remove virtual drivers for all users?" : "Remove only the Bridge mixer?"
+    review.informativeText = paths + (removeAudio
+        ? "\n\nThese devices will stop working for all apps. A restart is required. Type REMOVE to confirm."
+        : "\n\nAll audio drivers and settings will stay on this Mac.")
+    let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 280, height: 24))
+    if removeAudio {
+        field.placeholderString = "REMOVE"
+        review.accessoryView = field
+        review.window.initialFirstResponder = field
+    }
+    review.addButton(withTitle: "Cancel")
+    review.addButton(withTitle: removeAudio ? (selected.count > drivers.count ? "Remove Mixer and Drivers" : "Remove Drivers") : "Remove Mixer")
+    guard review.runModal() == .alertSecondButtonReturn else { return }
+    guard let commands = confirmedPlan(selected, confirmation: field.stringValue) else {
+        _ = alert("Driver removal cancelled", "Confirmation did not match REMOVE. No changes were made.")
+        return
+    }
     guard NSRunningApplication.runningApplications(withBundleIdentifier: mixer.id).isEmpty else {
         _ = alert("Quit Bridge first", "Stop the mixer, quit Bridge and run the uninstaller again.")
         return
     }
-    var receipts = app.state == .on ? ["local.audio.BridgeTwo.mixer"] : []
-    if removeAudio && devices.allSatisfy({ item in
-        drivers.contains { $0.id == item.id } || (try? FileManager.default.attributesOfItem(atPath: item.path)) == nil
-    }) { receipts.append("local.bridge2.devices") }
     var error: NSDictionary?
-    authorization(plan(selected, receipts: receipts)).executeAndReturnError(&error)
+    authorization(commands).executeAndReturnError(&error)
     if let error {
         if error[NSAppleScript.errorNumber] as? Int != -128 {
             _ = alert("Removal incomplete", (error[NSAppleScript.errorMessage] as? String ?? "Review the remaining items.") + (removeAudio ? "\nRestart if any drivers were removed." : ""))

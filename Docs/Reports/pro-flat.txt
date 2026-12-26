@@ -1,4 +1,4 @@
-Potato flat, 256 frames, 48 kHz, zero reserve
+Pro flat, 256 frames, 48 kHz, zero reserve
 Independent Bridge2Mix2ch_UID restored 512 frames 1, callbacks 3917, invalid 0, peak 0.004 ms, longest interval 5.384 ms, gaps >8ms 0, timestamp discontinuities 0, silent after start 0, reserve added 0
 Independent Bridge2Voice2ch_UID restored 512 frames 1, callbacks 3909, invalid 0, peak 0.004 ms, longest interval 5.366 ms, gaps >8ms 0, timestamp discontinuities 0, silent after start 0, reserve added 0
 Probe wall 20.807 s, CPU 1.89% of a core, physical footprint 7.59 MiB (no GUI, peer separate)

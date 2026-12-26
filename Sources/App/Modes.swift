@@ -7,10 +7,10 @@ func physical(_ i: Int) -> Bool { [0, 1, 2, 10, 11].contains(i) }
 func busName(_ i: Int) -> String { bus[masters.firstIndex(of: i) ?? 0] }
 func hardwareBus(_ k: Int) -> Bool { [0, 1, 2, 5, 6].contains(k) }
 enum Mode: Int, CaseIterable, Identifiable {
-  case standard = 0
-  case banana, potato
+  case core = 0
+  case plus, pro
   var id: Int { rawValue }
-  var title: String { ["Standard", "Banana", "Potato"][rawValue] }
+  var title: String { ["Core", "Plus", "Pro"][rawValue] }
   var inputs: [Int] { [[0, 1, 3], [0, 1, 2, 3, 4], [0, 1, 2, 10, 11, 3, 4, 12]][rawValue] }
   var bits: [Int] { [[0, 3], [0, 1, 2, 3, 4], [0, 1, 2, 5, 6, 3, 4, 7]][rawValue] }
   var outputs: [Int] { bits.map { masters[$0] } }
@@ -19,14 +19,17 @@ enum Mode: Int, CaseIterable, Identifiable {
   var ports: [Int] {
     inputs.filter { $0 != 3 } + speakers + outputs.filter { !speakers.contains($0) } + [3]
   }
-  func name(_ bit: Int) -> String { self == .standard ? (bit == 0 ? "A" : "B") : bus[bit] }
-  func key(_ base: String) -> String { self == .banana ? base : base + "." + title }
+  func name(_ bit: Int) -> String { self == .core ? (bit == 0 ? "A" : "B") : bus[bit] }
+  // Keep DP1 preference keys stable across display name changes.
+  func key(_ base: String) -> String {
+    base + [".Standard", "", ".Potato"][rawValue]
+  }
   static var last: Mode {
-    Mode(rawValue: UserDefaults.standard.object(forKey: "layoutType") as? Int ?? 1) ?? .banana
+    Mode(rawValue: UserDefaults.standard.object(forKey: "layoutType") as? Int ?? 1) ?? .plus
   }
   func initial() -> SceneData {
     var s = SceneData()
-    if self == .standard {
+    if self == .core {
       s.channels[0].mask = 0
       s.channels[3].mask = 8
     }

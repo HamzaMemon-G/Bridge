@@ -45,7 +45,7 @@ int main(int argc,char **argv) {
  if(frames!=256&&frames!=512)return 2;
  const int flat=argc==3 && strcmp(argv[2],"flat")==0;
  if(argc>2 && !flat)return 2;
- printf("Potato %s, %d frames at 48 kHz\n",flat?"flat":"EQ",frames);
+ printf("Pro %s, %d frames at 48 kHz\n",flat?"flat":"EQ",frames);
  @autoreleasepool {
   const int source[]={0,1,2,10,11,4,12,3};
   const int sink[]={5,6,7,13,14,8,9,15};

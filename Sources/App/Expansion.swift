@@ -177,7 +177,7 @@ struct ToolPanel: View {
                 "Direct playback bypasses input mute and solo. Selected buses can transmit over VBAN. With no buses selected playback advances silently."
               )
             } else {
-              Text(d.mode == .standard ? "Playback follows Main." : "Playback follows Aux.")
+              Text(d.mode == .core ? "Playback follows Main." : "Playback follows Aux.")
             }
           }
           Section("Player EQ • before routing") {

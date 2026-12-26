@@ -10,6 +10,7 @@ extern void process(size_t,const float*,const float*,size_t,float*,float*,size_t
 static AudioDeviceID ids[128],active[16];
 static char names[128][256],uids[128][1024];
 static AudioDeviceIOProcID handles[16];
+static unsigned char privateTap[128];
 static int count;static double rates[16];
 // Only the Main device callback writes these while the engine runs.
 static _Atomic uint64_t metrics[12];
@@ -64,7 +65,7 @@ static int get(UInt32 id,UInt32 sel,UInt32 scope,void*p,UInt32 n){
 int scanDevices(void){
  AudioObjectPropertyAddress a={kAudioHardwarePropertyDevices,'glob',0};
  UInt32 n=sizeof ids;
- count=0;
+ count=0;memset(privateTap,0,sizeof privateTap);
  if(AudioObjectGetPropertyData(1,&a,0,NULL,&n,ids))return 0;
  count=n/4;
  for(int i=0;i<count;i++){
@@ -76,6 +77,27 @@ int scanDevices(void){
  if(get(ids[i],kAudioObjectPropertyName,'glob',&s,sizeof s)&&s){
  CFStringGetCString(s,names[i],256,kCFStringEncodingUTF8);CFRelease(s);}
  }return count;
+}
+// Private tap aggregates need not appear in the public HAL device list.
+int bindTap(uint32_t device){
+ if(!device)return -1;
+ for(int i=0;i<count;i++)if(ids[i]==device){privateTap[i]=1;return i;}
+ if(count>=128)return -1;
+ privateTap[count]=1;ids[count]=device;
+ names[count][0]=uids[count][0]=0;
+ return count++;
+}
+static int bridgeLoopback(const char *uid){
+ const char *known[]={"Bridge2Main2ch_UID","Bridge2Aux2ch_UID","Bridge2Extra2ch_UID",
+ "Bridge2Mix2ch_UID","Bridge2Voice2ch_UID","Bridge2Stream2ch_UID"};
+ for(unsigned i=0;i<6;i++)if(!strcmp(uid,known[i]))return 1;
+ return 0;
+}
+static int validRate(AudioDeviceID d,double hz){
+ if(hz>=44100 && hz<=96000)return 1;
+ UInt32 transport=0;
+ return hz>=8000&&hz<44100&&get(d,kAudioDevicePropertyTransportType,'glob',&transport,4)
+   &&(transport==kAudioDeviceTransportTypeBluetooth||transport==kAudioDeviceTransportTypeBluetoothLE);
 }
 const char*deviceName(int i){return i>=0&&i<count?names[i]:"Off";}
 const char*deviceUID(int i){return i>=0&&i<count?uids[i]:"";}
@@ -92,12 +114,26 @@ int channelCount(int index,int input){
  AudioObjectPropertyAddress a={kAudioDevicePropertyStreamConfiguration,input?kAudioDevicePropertyScopeInput:kAudioDevicePropertyScopeOutput,0};
  UInt32 size=0;
  if(AudioObjectGetPropertyDataSize(ids[index],&a,0,NULL,&size)||!size)return 0;
- AudioBufferList *list=malloc(size);if(!list)return 0;
+ // Common mono/stereo devices fit on the control thread's stack.
+ union { AudioBufferList list; unsigned char storage[sizeof(AudioBufferList)+sizeof(AudioBuffer)]; } local;
+ int heap=size>sizeof local;
+ AudioBufferList *list=heap?malloc(size):&local.list;if(!list)return 0;
  int channels=0;
  if(!AudioObjectGetPropertyData(ids[index],&a,0,NULL,&size,list))
  for(UInt32 j=0;j<list->mNumberBuffers;j++)channels+=list->mBuffers[j].mNumberChannels;
- free(list);return channels;
+ if(heap)free(list);
+ return channels;
 }
+uint64_t portFormat(int index,int input){
+ int channels=channelCount(index,input);
+ if(!supports(index,input)||channels<1)return 0;
+ UInt32 alive=0;double hz=0;
+ AudioDeviceID d=ids[index];
+ return get(d,kAudioDevicePropertyDeviceIsAlive,'glob',&alive,4)&&alive&&
+ get(d,kAudioDevicePropertyNominalSampleRate,'glob',&hz,8)&&validRate(d,hz)
+ ? ((uint64_t)channels<<32)|(uint32_t)hz : 0;
+}
+static UInt32 streamChannels[16];
 typedef struct{float *data;unsigned stride,frames;} Plane;
 static Plane plane(const AudioBufferList*b,unsigned ch){
  for(unsigned j=0;b&&j<b->mNumberBuffers;j++){
@@ -164,8 +200,35 @@ static void planTransfers(void){
   if(phase==1)memcpy(split,counts,sizeof split);
  }
 }
+// Only the control queue publishes a converter. The output callback
+// acknowledges after the new buffer layout arrives and the old reader is idle.
+static _Atomic unsigned pendingWidth;
+static uint64_t switchStart;
+int headsetSwitching(void){
+ return atomic_load_explicit(&pendingWidth,memory_order_acquire)!=0 &&
+     clock_gettime_nsec_np(CLOCK_UPTIME_RAW)-switchStart<750000000;
+}
+static int applyHeadsetFormat(const AudioBufferList *out){
+ unsigned width=atomic_load_explicit(&pendingWidth,memory_order_acquire);
+ if(!width)return 1;
+ // Transitional callbacks may expose empty planes or a partial stereo pair.
+ // Keep the prepared reader untouched until one complete Float32 block arrives.
+ if(!out||!out->mNumberBuffers||out->mNumberBuffers>width)return 0;
+ unsigned channels=width==out->mNumberBuffers?1:width;
+ unsigned bytes=out->mBuffers[0].mDataByteSize;
+ if(!bytes||bytes%(channels*sizeof(float)))return 0;
+ for(unsigned i=0;i<out->mNumberBuffers;i++){
+  const AudioBuffer *a=&out->mBuffers[i];
+  if(!a->mData||a->mNumberChannels!=channels||a->mDataByteSize!=bytes)return 0;
+ }
+ activate_headset();
+ rightChannel[5]=width==2?1:-1;
+ atomic_store_explicit(&pendingWidth,0,memory_order_release);
+ return 1;
+}
 static OSStatus io(AudioDeviceID d,const AudioTimeStamp*t,const AudioBufferList*in,const AudioTimeStamp*u,AudioBufferList*out,const AudioTimeStamp*v,void*ctx){
  int leader=(int)(intptr_t)ctx;
+ if(leader==5&&!applyHeadsetFormat(out))return noErr;
  uint64_t start=leader==leaders[3]&&active[3]==d?clock_gettime_nsec_np(CLOCK_UPTIME_RAW):0;
  for(int j=0;j<split[leader];j++)transfer(plan[leader][j],in);
  int skip=0;
@@ -203,22 +266,25 @@ int openDevice(int i,int index,int hz,int size,int left,int right){
  AudioObjectPropertyAddress a={kAudioDevicePropertyNominalSampleRate,'glob',0};
  double actual=0,want=hz;
  get(d,a.mSelector,'glob',&actual,8);
- int virt=!strncmp(names[index],"Bridge2",7);
- if(virt && actual!=want){
- if(strncmp(names[index],"Bridge",6)||AudioObjectSetPropertyData(d,&a,0,NULL,8,&want))return 2;
+ int virt=bridgeLoopback(uids[index]);
+ streamChannels[i]=n;
+ if((virt||(privateTap[index]&&i==3)) && actual!=want){
+ if(AudioObjectSetPropertyData(d,&a,0,NULL,8,&want))return 2;
  for(int k=0;k<40&&actual!=want;k++){usleep(10000);get(d,a.mSelector,'glob',&actual,8);}
  if(actual!=want)return 2;
  }
+ if(virt||privateTap[index]){
+ a.mSelector=kAudioDevicePropertyBufferFrameSize;
+ if(AudioObjectSetPropertyData(d,&a,0,NULL,4,&size)&&virt)return 3;
+ }
  rates[i]=actual;
  if(!virt){
- if(actual<44100||actual>96000)return 2;
+ if(!validRate(d,actual))return 2;
+ // Main is the render clock and cannot be resampled by the input queues.
+ if(i==3 && actual!=want)return 2;
  UInt32 cycle=0;get(d,kAudioDevicePropertyBufferFrameSize,'glob',&cycle,4);
  int input=i<5||(i>=10&&i<=12);
  device_clock(i,input?actual:want,input?want:actual,input?cycle:(unsigned)size);
- }
- if(virt){
- a.mSelector=kAudioDevicePropertyBufferFrameSize;
- if(AudioObjectSetPropertyData(d,&a,0,NULL,4,&size))return 3;
  }
  leaders[i]=i;
  for(int j=0;j<used;j++){
@@ -243,11 +309,49 @@ int startDevices(void){
 void closeDevices(void){
  for(int i=0;i<16;i++)if(handles[i]){
  AudioDeviceStop(active[i],handles[i]);AudioDeviceDestroyIOProcID(active[i],handles[i]);handles[i]=NULL;}
- hardware_group(0);used=0;
+ atomic_store_explicit(&pendingWidth,0,memory_order_release);
+ memset(active,0,sizeof active);hardware_group(0);used=0;
 }
 int healthy(void){
- for(int i=0;i<16;i++)if(handles[i]){
+ if(atomic_load_explicit(&pendingWidth,memory_order_acquire))return 0;
+ for(int i=0;i<16;i++)if(active[i] && handles[leaders[i]]){
+ int index=0;while(index<count && ids[index]!=active[i])index++;
+ if(index==count||!supports(index,source(i))||channelCount(index,source(i))!=streamChannels[i])return 0;
  double hz=0;UInt32 alive=0;
  if(!get(active[i],kAudioDevicePropertyDeviceIsAlive,'glob',&alive,4)||!alive||!get(active[i],kAudioDevicePropertyNominalSampleRate,'glob',&hz,8)||hz!=rates[i])return 0;}
+ return 1;
+}
+
+// Only a dedicated A1 callback may change in place. A shared/duplex clock
+// or grouped patch requires a coordinated restart of the original graph.
+uint32_t headsetOutput(void){
+ AudioDeviceID d=active[5];
+ if(!d||!handles[5]||linked||leaders[5]!=5||counts[5]!=1)return 0;
+ UInt32 t=0;
+ if(!get(d,kAudioDevicePropertyTransportType,'glob',&t,4))return 0;
+ return t==kAudioDeviceTransportTypeBluetooth||t==kAudioDeviceTransportTypeBluetoothLE?d:0;
+}
+// Worker thread: only the captured device ID is safe here. Read both
+// fields from one HAL snapshot, without referencing mutable mixer state.
+uint64_t headsetFormat(uint32_t d){
+ AudioStreamBasicDescription f={0};
+ if(!d||!get(d,kAudioDevicePropertyStreamFormat,kAudioDevicePropertyScopeOutput,&f,sizeof f)
+    ||f.mFormatID!=kAudioFormatLinearPCM||!(f.mFormatFlags&kAudioFormatFlagIsFloat)
+    ||f.mBitsPerChannel!=32||!(f.mSampleRate>=8000&&f.mSampleRate<=96000)
+    ||f.mSampleRate!=(uint32_t)f.mSampleRate)return 0;
+ return ((uint64_t)f.mChannelsPerFrame<<32)|(uint32_t)f.mSampleRate;
+}
+// Main queue only. The listener is installed for a dedicated Bluetooth A1.
+int refreshHeadset(uint32_t d,uint64_t format,int hz,int frames){
+ if(!d||d!=active[5]||!handles[5]||linked||leaders[5]!=5||counts[5]!=1)return -1;
+ if(atomic_load_explicit(&pendingWidth,memory_order_acquire))
+  return headsetSwitching()?0:-1;
+ unsigned channels=format>>32,rate=(uint32_t)format;
+ if(!channels||channels>2||rate<8000||rate>96000)return -1;
+ if(channels==streamChannels[5] && rate==rates[5])return 0;
+ prepare_headset(hz,rate,frames);
+ streamChannels[5]=channels;rates[5]=rate;
+ switchStart=clock_gettime_nsec_np(CLOCK_UPTIME_RAW);
+ atomic_store_explicit(&pendingWidth,channels,memory_order_release);
  return 1;
 }

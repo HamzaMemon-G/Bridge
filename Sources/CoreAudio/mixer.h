@@ -1,5 +1,7 @@
 #include <stdint.h>
 int scanDevices(void);
+int bindTap(uint32_t);
+uint64_t portFormat(int,int);
 const char *deviceName(int);
 int supports(int,int);
 const char *deviceUID(int);
@@ -9,11 +11,18 @@ int channelCount(int,int);
 void main_insert(int);
 void closeDevices(void);
 int healthy(void);
+uint32_t headsetOutput(void);
+uint64_t headsetFormat(uint32_t);
+int refreshHeadset(uint32_t,uint64_t,int,int);
+int headsetSwitching(void);
+void prepare_headset(double,double,uintptr_t);
+void activate_headset(void);
 void control(uintptr_t,float,float,int,int,float,float,float,float,float);
 float meter(uintptr_t,uintptr_t);
 int network(const char*,const char*,uint16_t,uint16_t,const char*,const char*,int,int,int,int,int);
 void finish(void);
 unsigned traffic(uintptr_t);
+unsigned device_underruns(uintptr_t);
 void band(uintptr_t,uintptr_t,unsigned,float,float);
 void option_value(uintptr_t,uintptr_t,float);
 void arm(unsigned);

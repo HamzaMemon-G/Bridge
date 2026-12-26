@@ -680,7 +680,7 @@ struct PlayButton: View {
         systemName: player.playing
           ? (player.paused ? "pause.circle.fill" : "waveform.circle.fill") : "play.fill")
     }
-    .disabled(!live).help("Play through Aux or Standard Main")
+    .disabled(!live).help("Play through Aux or Core Main")
     .popover(isPresented: $show) {
       VStack(alignment: .leading, spacing: 12) {
         HStack {
@@ -689,7 +689,7 @@ struct PlayButton: View {
           Toggle("Repeat list", isOn: $player.loop)
           Button("Open files…") { player.open(rate) }
         }
-        Text("Plays into Aux, or Main in Standard. Check your sends before playback.").font(
+        Text("Plays into Aux, or Main in Core. Check your sends before playback.").font(
           .caption
         ).foregroundStyle(.secondary)
         if !player.tracks.isEmpty {
